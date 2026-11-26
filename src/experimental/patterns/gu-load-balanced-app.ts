@@ -884,7 +884,17 @@ export class GuLoadBalancedAppExperimental extends Construct {
       // Important to make sure the ECS service is deleted before the capacity provider.
       // Without this dependency the capacity provider will fail to be deleted since
       // it is part of the default strategy for the `ecsService`.
-      ecsService.node.addDependency(managedInstancesCapacityProvider, instanceProfile, ecsInstanceRole);
+      ecsService.node.addDependency(managedInstancesCapacityProvider);
+
+      // We also need to make sure that the permissions for the managed instances still allow
+      // communication with the AWS ECS control plane. Without these dependencies, the managed
+      // instances lose the ability to communicate with Amazon ECS before a ECS Service has
+      // been deleted. This can cause the deployment to take a long time and sometimes
+      // cause the cloud formation deployment to break since the tasks in a service are never
+      // reported as stopped.
+      managedInstancesCapacityProvider.node.addDependency(instanceProfile);
+      instanceProfile.node.addDependency(ecsInstanceRole.ecsInstanceRolePolicy);
+      instanceProfile.node.addDependency(ecsInstanceRole);
 
       const cfnService = ecsService.node.defaultChild as CfnService;
       cfnService.addPropertyOverride("Monitoring", {
