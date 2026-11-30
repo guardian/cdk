@@ -1,4 +1,4 @@
-import { Aspects, Aws, Duration, RemovalPolicy, SecretValue, Size, Tags } from "aws-cdk-lib";
+import { Aspects, Aws, Duration, SecretValue, Size, Tags } from "aws-cdk-lib";
 import type { PredefinedMetric, TargetTrackingScalingPolicyProps } from "aws-cdk-lib/aws-applicationautoscaling";
 import { TargetTrackingScalingPolicy } from "aws-cdk-lib/aws-applicationautoscaling";
 import type { BlockDevice, CfnAutoScalingGroup, UpdatePolicy } from "aws-cdk-lib/aws-autoscaling";
@@ -815,7 +815,7 @@ export class GuLoadBalancedAppExperimental extends Construct {
       });
       // Ensures the Instance Profile is kept around long enough for the managed instances to deregister themselves
       // with Amazon ECS.
-      instanceProfile.applyRemovalPolicy(RemovalPolicy.RETAIN);
+      // instanceProfile.applyRemovalPolicy(RemovalPolicy.RETAIN);
 
       const managedInstancesCapacityProvider = this.createManagedInstanceCapacityProvider(
         scope,
@@ -887,7 +887,9 @@ export class GuLoadBalancedAppExperimental extends Construct {
       // Important to make sure the ECS service is deleted before the capacity provider.
       // Without this dependency the capacity provider will fail to be deleted since
       // it is part of the default strategy for the `ecsService`.
-      ecsService.node.addDependency(managedInstancesCapacityProvider, instanceProfile, ecsInstanceRole);
+      ecsService.node.addDependency(managedInstancesCapacityProvider);
+      managedInstancesCapacityProvider.node.addDependency(instanceProfile);
+      instanceProfile.node.addDependency(ecsInstanceRole);
 
       const cfnService = ecsService.node.defaultChild as CfnService;
       cfnService.addPropertyOverride("Monitoring", {
