@@ -41,5 +41,12 @@ export class GuECSManagedInstanceRoleExperimental extends GuRole {
     );
 
     ecsInstanceRolePolicy.attachToRole(this);
+
+    // We keep the this role around to ensure managed instances can always be deleted.
+    // Without this the managed instances loose the permissions to communicate the status
+    // of their running tasks to Amazon ECS. This causes them to never deregister tasks
+    // from the cluster.
+    // this.applyRemovalPolicy(RemovalPolicy.RETAIN);
+    ecsInstanceRolePolicy.node.addDependency(this);
   }
 }

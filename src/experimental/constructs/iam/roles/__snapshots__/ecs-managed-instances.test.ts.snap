@@ -50,6 +50,9 @@ exports[`GuECSManagedInstanceRole matches snapshot of the generated CloudFormati
       "Type": "AWS::IAM::Role",
     },
     "ECSInstanceRolePolicyD0240271": {
+      "DependsOn": [
+        "ECSInstanceRole5196E36E",
+      ],
       "Properties": {
         "PolicyDocument": {
           "Statement": [

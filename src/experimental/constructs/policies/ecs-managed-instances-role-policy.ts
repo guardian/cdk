@@ -48,5 +48,8 @@ export class GuECSInstanceRolePolicyForManagedInstancesExperimental extends GuPo
         }),
       ],
     });
+
+    // Required to keep allow for deletion of cluster using cloud formation
+    // this.applyRemovalPolicy(RemovalPolicy.RETAIN);
   }
 }
