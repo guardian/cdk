@@ -1425,7 +1425,7 @@ export class GuLoadBalancedAppExperimental extends Construct {
 
     const managedInstancesCapacityProvider = new ManagedInstancesCapacityProvider(
       scope,
-      "ManagedInstancesCapacityProvider",
+      "ManagedInstancesCapacityProviderV2",
       {
         subnets: instanceSubnets,
         securityGroups: instanceSecurityGroups,
