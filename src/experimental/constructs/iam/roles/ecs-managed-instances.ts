@@ -18,6 +18,8 @@ export interface GuECSManagedInstanceRoleExperimentalProps {
  * Scoped to a ECS cluster.
  */
 export class GuECSManagedInstanceRoleExperimental extends GuRole {
+  ecsInstanceRolePolicy: GuECSInstanceRolePolicyForManagedInstancesExperimental;
+
   constructor(scope: GuStack, id: string, props: GuECSManagedInstanceRoleExperimentalProps) {
     // Allows the EC2 instance to pull images from the registry
     const ecsRegistryPullPolicy = ManagedPolicy.fromManagedPolicyArn(
@@ -32,7 +34,7 @@ export class GuECSManagedInstanceRoleExperimental extends GuRole {
     });
 
     // Allows the EC2 instance to register with the cluster and ECS
-    const ecsInstanceRolePolicy = new GuECSInstanceRolePolicyForManagedInstancesExperimental(
+    this.ecsInstanceRolePolicy = new GuECSInstanceRolePolicyForManagedInstancesExperimental(
       scope,
       "ECSInstanceRolePolicy",
       {
@@ -40,6 +42,6 @@ export class GuECSManagedInstanceRoleExperimental extends GuRole {
       },
     );
 
-    ecsInstanceRolePolicy.attachToRole(this);
+    this.ecsInstanceRolePolicy.attachToRole(this);
   }
 }
