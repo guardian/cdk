@@ -1,5 +1,11 @@
 # @guardian/cdk
 
+## 67.3.2
+
+### Patch Changes
+
+- e03c319: Disable deterministic routing when GoogleAuth is enabled (GuLoadBalancedAppExperimental).
+
 ## 67.3.1
 
 ### Patch Changes
