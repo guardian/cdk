@@ -1,5 +1,11 @@
 # @guardian/cdk
 
+## 67.3.1
+
+### Patch Changes
+
+- 6968449: Ensure that managed instances permissions for ECS are removed only after ECS service is removed. This prevents deployment issues when deleting ECS infrastructure with Cloud Formation.
+
 ## 67.3.0
 
 ### Minor Changes
