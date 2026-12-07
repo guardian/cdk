@@ -1193,7 +1193,7 @@ export class GuLoadBalancedAppExperimental extends Construct {
       // When open=true, AWS will create a security group which allows all inbound traffic over HTTPS
       open: access.scope === AccessScope.PUBLIC && typeof certificate !== "undefined",
     });
-    if (targetGroups.ec2 && targetGroups.ecs) {
+    if (targetGroups.ec2 && targetGroups.ecs && !props.googleAuth?.enabled) {
       configureDeterministicRouting(listener, targetGroups.ec2, targetGroups.ecs);
     }
 

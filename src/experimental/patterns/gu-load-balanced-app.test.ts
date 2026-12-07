@@ -556,6 +556,44 @@ describe("the GuLoadBalancedAppExperimental pattern should support new ECS and h
     });
   });
 
+  // We need to check how the deterministic listener rules interact with Google Auth before we add support for this
+  it("should not create the deterministic listener rules if Google Auth is enabled", function () {
+    const stack = simpleGuStackForTesting({ env: { region: "eu-west-1" } });
+    const domain = "domain-name-for-your-application.example";
+    new GuLoadBalancedAppExperimental(stack, {
+      monitoringConfiguration: { noMonitoring: true },
+      applicationPort: 3000,
+      access: { scope: AccessScope.PUBLIC },
+      app: "test-gu",
+      certificateProps: {
+        domainName: domain,
+      },
+      googleAuth: {
+        enabled: true,
+        domain,
+      },
+      ec2Props: {
+        instanceType: InstanceType.of(InstanceClass.T4G, InstanceSize.MEDIUM),
+        instanceMetricGranularity: "5Minute",
+        userData: UserData.forLinux(),
+        scaling: {
+          minimumInstances: 1,
+        },
+      },
+      ecsProps: {
+        cpu: 1024,
+        memoryLimitMiB: 2048,
+        scaling: { minimumTasks: 3, maximumTasks: 6, cpuScaling: { targetValue: 20 } },
+        imageIdentifier: "sha256:12345",
+      },
+      targetGroupWeights: {
+        ec2: 499,
+        ecs: 500,
+      },
+    });
+    Template.fromStack(stack).resourceCountIs("AWS::ElasticLoadBalancingV2::ListenerRule", 0);
+  });
+
   it("should throw an error if EC2 and ECS are both present but no weights are provided", function () {
     const stack = simpleGuStackForTesting({ env: { region: "eu-west-1" } });
     expect(
