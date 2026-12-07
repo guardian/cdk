@@ -72,6 +72,22 @@ export class GuApiLambda extends GuLambdaFunction {
     this.api = new LambdaRestApi(this, props.api.id, {
       handler: resourceToInvoke,
 
+      // TODO: Globally provision the cloud watch role and AWS::ApiGateway::Account.
+      // When creating a RestApi an IAM role and AWS::ApiGateway::Account are created to allow ApiGateway
+      // to write logs to cloud watch. There can only be one AWS::ApiGateway::Account per account/region,
+      // and when multiple RestApis are created this resource is cycled without error by cloud formation.
+      //
+      // In practice the managed policy used by the role is generic, and so does not cause any permission issues.
+      // However, the IAM role and AWS::ApiGateway::Account should be created once and referenced by the RestApi.
+      //
+      // Be aware if making changes to the logging permissions.
+      //
+      // This issue is described in PR https://github.com/aws/aws-cdk/pull/21546 which adds the following field
+      // to stop the provisioning of the role and AWS::ApiGateway::Account automatically:
+      // ```
+      // cloudWatchRole: false,
+      // ```
+
       // Override to avoid clashes as default is just api ID, which is often shared across stages.
       restApiName: `${scope.stack}-${scope.stage}-${props.api.id}`,
 
