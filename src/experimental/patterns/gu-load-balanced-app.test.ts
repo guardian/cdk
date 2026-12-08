@@ -1,4 +1,4 @@
-import { App, CfnResource, Duration, TagManager } from "aws-cdk-lib";
+import { App, CfnResource, Duration, Size, TagManager } from "aws-cdk-lib";
 import { Match, Template } from "aws-cdk-lib/assertions";
 import {
   BlockDeviceVolume,
@@ -51,6 +51,11 @@ describe("the GuLoadBalancedAppExperimental pattern should support new ECS and h
         cpu: 1024,
         memoryLimitMiB: 2048,
         scaling: { minimumTasks: 3, maximumTasks: 6, cpuScaling: { targetValue: 20 } },
+        managedInstancesCapacityProviders: {
+          activeProvider: {
+            versionName: "v1",
+          },
+        },
         imageIdentifier: "sha256:12345",
       },
     });
@@ -76,6 +81,11 @@ describe("the GuLoadBalancedAppExperimental pattern should support new ECS and h
           ...getDefaultS3ConfigMount(stack, { app: "test-gu" }),
           containerPath: "/amiable",
           path: "test-stack/TEST/test-gu/conf/",
+        },
+        managedInstancesCapacityProviders: {
+          activeProvider: {
+            versionName: "v1",
+          },
         },
       },
     });
@@ -223,6 +233,11 @@ describe("the GuLoadBalancedAppExperimental pattern should support new ECS and h
           bucket: "custom-bucket",
           path: "custom/path/conf",
         },
+        managedInstancesCapacityProviders: {
+          activeProvider: {
+            versionName: "v1",
+          },
+        },
       },
     });
 
@@ -262,6 +277,11 @@ describe("the GuLoadBalancedAppExperimental pattern should support new ECS and h
         memoryLimitMiB: 2048,
         scaling: { minimumTasks: 3, maximumTasks: 6 },
         imageIdentifier: "sha256:12345",
+        managedInstancesCapacityProviders: {
+          activeProvider: {
+            versionName: "v1",
+          },
+        },
       },
     });
     const template = Template.fromStack(stack);
@@ -326,6 +346,11 @@ describe("the GuLoadBalancedAppExperimental pattern should support new ECS and h
         memoryLimitMiB: 2048,
         scaling: { minimumTasks: 3, maximumTasks: 6, cpuScaling: { targetValue: 20 } },
         imageIdentifier: "sha256:12345",
+        managedInstancesCapacityProviders: {
+          activeProvider: {
+            versionName: "v1",
+          },
+        },
       },
     });
 
@@ -363,6 +388,11 @@ describe("the GuLoadBalancedAppExperimental pattern should support new ECS and h
         memoryLimitMiB: 2048,
         scaling: { minimumTasks: 3, maximumTasks: 6, cpuScaling: { targetValue: 20 } },
         imageIdentifier: "sha256:12345",
+        managedInstancesCapacityProviders: {
+          activeProvider: {
+            versionName: "v1",
+          },
+        },
       },
       targetGroupWeights: {
         ec2: 499,
@@ -416,6 +446,11 @@ describe("the GuLoadBalancedAppExperimental pattern should support new ECS and h
         memoryLimitMiB: 2048,
         scaling: { minimumTasks: 3, maximumTasks: 6, cpuScaling: { targetValue: 20 } },
         imageIdentifier: "sha256:12345",
+        managedInstancesCapacityProviders: {
+          activeProvider: {
+            versionName: "v1",
+          },
+        },
       },
       targetGroupWeights: {
         ec2: 499,
@@ -462,6 +497,11 @@ describe("the GuLoadBalancedAppExperimental pattern should support new ECS and h
         memoryLimitMiB: 2048,
         scaling: { minimumTasks: 3, maximumTasks: 6, cpuScaling: { targetValue: 20 } },
         imageIdentifier: "sha256:12345",
+        managedInstancesCapacityProviders: {
+          activeProvider: {
+            versionName: "v1",
+          },
+        },
       },
       targetGroupWeights: {
         ec2: 499,
@@ -529,6 +569,11 @@ describe("the GuLoadBalancedAppExperimental pattern should support new ECS and h
         memoryLimitMiB: 2048,
         scaling: { minimumTasks: 3, maximumTasks: 6, cpuScaling: { targetValue: 20 } },
         imageIdentifier: "sha256:12345",
+        managedInstancesCapacityProviders: {
+          activeProvider: {
+            versionName: "v1",
+          },
+        },
       },
       targetGroupWeights: {
         ec2: 499,
@@ -585,6 +630,11 @@ describe("the GuLoadBalancedAppExperimental pattern should support new ECS and h
         memoryLimitMiB: 2048,
         scaling: { minimumTasks: 3, maximumTasks: 6, cpuScaling: { targetValue: 20 } },
         imageIdentifier: "sha256:12345",
+        managedInstancesCapacityProviders: {
+          activeProvider: {
+            versionName: "v1",
+          },
+        },
       },
       targetGroupWeights: {
         ec2: 499,
@@ -619,6 +669,11 @@ describe("the GuLoadBalancedAppExperimental pattern should support new ECS and h
             memoryLimitMiB: 2048,
             scaling: { minimumTasks: 3, maximumTasks: 6, cpuScaling: { targetValue: 20 } },
             imageIdentifier: "sha256:12345",
+            managedInstancesCapacityProviders: {
+              activeProvider: {
+                versionName: "v1",
+              },
+            },
           },
         }),
     ).toThrow("EC2 and ECS are both enabled but no target group weights were provided");
@@ -649,6 +704,11 @@ describe("the GuLoadBalancedAppExperimental pattern should support new ECS and h
             memoryLimitMiB: 2048,
             scaling: { minimumTasks: 3, maximumTasks: 6, cpuScaling: { targetValue: 20 } },
             imageIdentifier: "sha256:12345",
+            managedInstancesCapacityProviders: {
+              activeProvider: {
+                versionName: "v1",
+              },
+            },
           },
           targetGroupWeights: {
             ec2: 1000, // Outside of limit
@@ -683,6 +743,11 @@ describe("the GuLoadBalancedAppExperimental pattern should support new ECS and h
             memoryLimitMiB: 2048,
             scaling: { minimumTasks: 3, maximumTasks: 6, cpuScaling: { targetValue: 20 } },
             imageIdentifier: "sha256:12345",
+            managedInstancesCapacityProviders: {
+              activeProvider: {
+                versionName: "v1",
+              },
+            },
           },
           targetGroupWeights: {
             ec2: 1,
@@ -714,6 +779,11 @@ describe("the GuLoadBalancedAppExperimental pattern should support new ECS and h
             memoryLimitMiB: 2048,
             scaling: { minimumTasks: 0, maximumTasks: 0 },
             imageIdentifier: "sha256:12345",
+            managedInstancesCapacityProviders: {
+              activeProvider: {
+                versionName: "v1",
+              },
+            },
           },
           targetGroupWeights: {
             ec2: 1,
@@ -755,6 +825,11 @@ describe("the GuLoadBalancedAppExperimental pattern should support new ECS and h
         scaling: { minimumTasks: 3, maximumTasks: 6, cpuScaling: { targetValue: 20 } },
         imageIdentifier: "sha256:12345",
         repositoryName: "guardian/some-other-repo/app",
+        managedInstancesCapacityProviders: {
+          activeProvider: {
+            versionName: "v1",
+          },
+        },
       },
     });
     Template.fromStack(stack).hasResourceProperties("AWS::ECS::TaskDefinition", {
@@ -787,6 +862,11 @@ describe("the GuLoadBalancedAppExperimental pattern should support new ECS and h
             memoryLimitMiB: 2048,
             scaling: { minimumTasks: 3, maximumTasks: 6, cpuScaling: { targetValue: 20 } },
             imageIdentifier: "sha256:12345",
+            managedInstancesCapacityProviders: {
+              activeProvider: {
+                versionName: "v1",
+              },
+            },
           },
         }),
     ).toThrow(
@@ -812,6 +892,11 @@ describe("the GuLoadBalancedAppExperimental pattern should support new ECS and h
         memoryLimitMiB: 2048,
         scaling: { minimumTasks: 3, maximumTasks: 6, cpuScaling: { targetValue: 20 } },
         imageIdentifier: "sha256:12345",
+        managedInstancesCapacityProviders: {
+          activeProvider: {
+            versionName: "v1",
+          },
+        },
       },
     });
     Template.fromStack(stack).hasResourceProperties("AWS::ElasticLoadBalancingV2::TargetGroup", {
@@ -846,6 +931,11 @@ describe("the GuLoadBalancedAppExperimental pattern should support new ECS and h
         memoryLimitMiB: 2048,
         scaling: { minimumTasks: 3, maximumTasks: 6, cpuScaling: { targetValue: 20 } },
         imageIdentifier: "sha256:12345",
+        managedInstancesCapacityProviders: {
+          activeProvider: {
+            versionName: "v1",
+          },
+        },
       },
       targetGroupWeights: {
         ec2: 499,
@@ -896,6 +986,11 @@ describe("the GuLoadBalancedAppExperimental pattern should support new ECS and h
           },
         },
         imageIdentifier: "sha256:12345",
+        managedInstancesCapacityProviders: {
+          activeProvider: {
+            versionName: "v1",
+          },
+        },
       },
       targetGroupWeights: {
         ec2: 499,
@@ -909,6 +1004,57 @@ describe("the GuLoadBalancedAppExperimental pattern should support new ECS and h
           PredefinedMetricType: "ECSServiceAverageCPUUtilizationHighResolution",
         },
       },
+    });
+  });
+
+  it("should support swapping to a new capacity provider whilst retaining the old one", function () {
+    const stack = simpleGuStackForTesting({ env: { region: "eu-west-1" } });
+    new GuLoadBalancedAppExperimental(stack, {
+      monitoringConfiguration: { noMonitoring: true },
+      applicationPort: 3000,
+      access: { scope: AccessScope.PUBLIC },
+      app: "test-gu",
+      certificateProps: {
+        domainName: "domain-name-for-your-application.example",
+      },
+      ecsProps: {
+        cpu: 1024,
+        memoryLimitMiB: 2560,
+        scaling: { minimumTasks: 3, maximumTasks: 6, cpuScaling: { targetValue: 20 } },
+        managedInstancesCapacityProviders: {
+          activeProvider: {
+            versionName: "v2",
+            instanceRequirements: {
+              memoryMin: Size.mebibytes(4096),
+              vCpuCountMin: 2,
+              allowedInstanceTypes: ["c8g.large"],
+            },
+          },
+          retainedProvider: {
+            versionName: "v1",
+            instanceRequirements: {
+              memoryMin: Size.mebibytes(2048),
+              vCpuCountMin: 1,
+              allowedInstanceTypes: ["c8g.medium"],
+            },
+          },
+        },
+        imageIdentifier: "sha256:12345",
+      },
+    });
+    // We have two providers (so we won't try to delete the retained provider while it's still in use)
+    Template.fromStack(stack).resourceCountIs("AWS::ECS::CapacityProvider", 2);
+    Template.fromStack(stack).hasResourceProperties("AWS::ECS::Service", {
+      // But the service is only using a single provider (v2 - i.e. the active one), which means all tasks
+      // will move as part of the deployment
+      CapacityProviderStrategy: [
+        {
+          CapacityProvider: {
+            Ref: "v2ManagedInstancesCapacityProviderAED12C0B",
+          },
+          Weight: 1,
+        },
+      ],
     });
   });
 });
