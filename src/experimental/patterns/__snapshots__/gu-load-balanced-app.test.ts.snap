@@ -2930,13 +2930,13 @@ exports[`the GuLoadBalancedAppExperimental pattern should support new ECS and hy
       "DependsOn": [
         "EcsTaskDefinitionTaskRoleB7B6D8DD",
         "ListenerTestguCB542308",
-        "ManagedInstancesCapacityProviderC2946447",
+        "v1ManagedInstancesCapacityProvider7D878393",
       ],
       "Properties": {
         "CapacityProviderStrategy": [
           {
             "CapacityProvider": {
-              "Ref": "ManagedInstancesCapacityProviderC2946447",
+              "Ref": "v1ManagedInstancesCapacityProvider7D878393",
             },
             "Weight": 1,
           },
@@ -3030,7 +3030,7 @@ exports[`the GuLoadBalancedAppExperimental pattern should support new ECS and hy
     "EcsServiceTaskCountTarget02FCCE22": {
       "DependsOn": [
         "EcsTaskDefinitionTaskRoleB7B6D8DD",
-        "ManagedInstancesCapacityProviderC2946447",
+        "v1ManagedInstancesCapacityProvider7D878393",
       ],
       "Properties": {
         "MaxCapacity": 6,
@@ -3705,83 +3705,6 @@ exports[`the GuLoadBalancedAppExperimental pattern should support new ECS and hy
       },
       "Type": "AWS::EC2::SecurityGroupEgress",
     },
-    "ManagedInstancesCapacityProviderC2946447": {
-      "DependsOn": [
-        "ECSInstanceProfileBA4A4DA9",
-      ],
-      "Properties": {
-        "ClusterName": {
-          "Ref": "testguEcsCluster02799D79",
-        },
-        "ManagedInstancesProvider": {
-          "InfrastructureRoleArn": {
-            "Fn::GetAtt": [
-              "ECSInfrastructureRoleE492121F",
-              "Arn",
-            ],
-          },
-          "InstanceLaunchTemplate": {
-            "Ec2InstanceProfileArn": {
-              "Fn::GetAtt": [
-                "ECSInstanceProfileBA4A4DA9",
-                "Arn",
-              ],
-            },
-            "InstanceRequirements": {
-              "CpuManufacturers": [
-                "amazon-web-services",
-              ],
-              "InstanceGenerations": [
-                "current",
-              ],
-              "MemoryMiB": {
-                "Min": 2048,
-              },
-              "VCpuCount": {
-                "Min": 1,
-              },
-            },
-            "NetworkConfiguration": {
-              "SecurityGroups": [
-                {
-                  "Fn::GetAtt": [
-                    "GuHttpsEgressSecurityGroupTestguecs783F2306",
-                    "GroupId",
-                  ],
-                },
-              ],
-              "Subnets": {
-                "Ref": "testguPrivateSubnets",
-              },
-            },
-          },
-          "PropagateTags": "CAPACITY_PROVIDER",
-        },
-        "Tags": [
-          {
-            "Key": "App",
-            "Value": "test-gu",
-          },
-          {
-            "Key": "gu:cdk:version",
-            "Value": "TEST",
-          },
-          {
-            "Key": "gu:repo",
-            "Value": "guardian/cdk",
-          },
-          {
-            "Key": "Stack",
-            "Value": "test-stack",
-          },
-          {
-            "Key": "Stage",
-            "Value": "TEST",
-          },
-        ],
-      },
-      "Type": "AWS::ECS::CapacityProvider",
-    },
     "ParameterStoreReadTestgu2D9B3F35": {
       "Properties": {
         "PolicyDocument": {
@@ -3930,6 +3853,83 @@ exports[`the GuLoadBalancedAppExperimental pattern should support new ECS and hy
         ],
       },
       "Type": "AWS::ECS::Cluster",
+    },
+    "v1ManagedInstancesCapacityProvider7D878393": {
+      "DependsOn": [
+        "ECSInstanceProfileBA4A4DA9",
+      ],
+      "Properties": {
+        "ClusterName": {
+          "Ref": "testguEcsCluster02799D79",
+        },
+        "ManagedInstancesProvider": {
+          "InfrastructureRoleArn": {
+            "Fn::GetAtt": [
+              "ECSInfrastructureRoleE492121F",
+              "Arn",
+            ],
+          },
+          "InstanceLaunchTemplate": {
+            "Ec2InstanceProfileArn": {
+              "Fn::GetAtt": [
+                "ECSInstanceProfileBA4A4DA9",
+                "Arn",
+              ],
+            },
+            "InstanceRequirements": {
+              "CpuManufacturers": [
+                "amazon-web-services",
+              ],
+              "InstanceGenerations": [
+                "current",
+              ],
+              "MemoryMiB": {
+                "Min": 2048,
+              },
+              "VCpuCount": {
+                "Min": 1,
+              },
+            },
+            "NetworkConfiguration": {
+              "SecurityGroups": [
+                {
+                  "Fn::GetAtt": [
+                    "GuHttpsEgressSecurityGroupTestguecs783F2306",
+                    "GroupId",
+                  ],
+                },
+              ],
+              "Subnets": {
+                "Ref": "testguPrivateSubnets",
+              },
+            },
+          },
+          "PropagateTags": "CAPACITY_PROVIDER",
+        },
+        "Tags": [
+          {
+            "Key": "App",
+            "Value": "test-gu",
+          },
+          {
+            "Key": "gu:cdk:version",
+            "Value": "TEST",
+          },
+          {
+            "Key": "gu:repo",
+            "Value": "guardian/cdk",
+          },
+          {
+            "Key": "Stack",
+            "Value": "test-stack",
+          },
+          {
+            "Key": "Stage",
+            "Value": "TEST",
+          },
+        ],
+      },
+      "Type": "AWS::ECS::CapacityProvider",
     },
   },
 }
