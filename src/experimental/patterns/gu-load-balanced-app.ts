@@ -123,7 +123,7 @@ export interface GuS3ConfigMount {
   path: string;
 }
 
-export interface GuManagedInstancesCapacityProvider {
+export interface GuLoadBalancedAppCapacityProviderProps {
   /**
    * E.g. v1. The version name of your activeProvider should be updated every time you want to replace your capacity
    * provider.
@@ -197,8 +197,8 @@ export interface EcsProps {
    * removing the `retainedProvider` section.
    */
   managedInstancesCapacityProviders: {
-    activeProvider: GuManagedInstancesCapacityProvider;
-    retainedProvider?: GuManagedInstancesCapacityProvider;
+    activeProvider: GuLoadBalancedAppCapacityProviderProps;
+    retainedProvider?: GuLoadBalancedAppCapacityProviderProps;
   };
   /**
    * If true we provision the instanceRole and profile for managed instances.
