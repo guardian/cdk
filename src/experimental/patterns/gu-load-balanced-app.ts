@@ -200,13 +200,6 @@ export interface EcsProps {
     activeProvider: GuLoadBalancedAppCapacityProviderProps;
     retainedProvider?: GuLoadBalancedAppCapacityProviderProps;
   };
-  /**
-   * If true we provision the instanceRole and profile for managed instances.
-   * This needs to be set to true when using Fargate and deployed after managed instances, for a clean rollback.
-   *
-   * @default - false
-   */
-  provisionManagedSecurityRole?: boolean;
 }
 
 /**
