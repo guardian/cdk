@@ -175,13 +175,6 @@ export interface EcsProps {
    * @default - Default requirements are for managed instances to have at minimum the same amount of memory as the provided task, and minimum number of equivalent vCPUs to the tasks CPU units. Additionally, we require latest generation AWS Graviton CPUs for consistent performance. We strongly recommend sticking with the latest generation AWS Graviton CPUs.
    */
   instancesRequirements?: InstanceRequirementsConfig;
-  /**
-   * If true we provision the instanceRole and profile for managed instances.
-   * This needs to be set to true when using Fargate and deployed after managed instances, for a clean rollback.
-   *
-   * @default - false
-   */
-  provisionManagedSecurityRole?: boolean;
 }
 
 /**
