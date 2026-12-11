@@ -172,16 +172,26 @@ export interface EcsProps {
   /**
    * Requirements for the Managed EC2 Instances tasks will run on.
    *
+   * When migrating from EC2 to ECS, we recommend setting the instance requirements to select the same ec2 instances
+   * that were being used for EC2, and running one task per EC2 instance. For AWS ECS to successfully place a task
+   * on these instances, the following conditions must be met:
+   *  - Task cpu units must be less than or equal to the equivalent EC2 instance vCPU count.
+   *  - Task memory must be less than the EC2 instance memory, and greater than 50% of the EC2 instance memory, with
+   *    enough space for the container agent to run.
+   *
+   * *Task Memory Sizing for Single Task per EC2 Instance*
+   * The memory required for the container agent varies depending on the EC2 instance. You can find this out by viewing
+   * an EC2 managed container instance in the AWS Console, and looking at the "Resources & Networking" > "Memory" > "Total capacity" field.
+   *
+   * *Why 1 Task per EC2 Instance?*
+   * - It makes the cost implications far easier, as the only extra cost is the ECS Managed Instances price.
+   *   See [ECS Managed Instances Pricing](https://aws.amazon.com/ecs/managed-instances/pricing/).
+   * - You can re-use reserved EC2 instances.
+   * - Matching performance is simpler, as your app will be running in an environment that closely resembles its old environment.
+   *
    * @default - Default requirements are for managed instances to have at minimum the same amount of memory as the provided task, and minimum number of equivalent vCPUs to the tasks CPU units. Additionally, we require latest generation AWS Graviton CPUs for consistent performance. We strongly recommend sticking with the latest generation AWS Graviton CPUs.
    */
   instancesRequirements?: InstanceRequirementsConfig;
-  /**
-   * If true we provision the instanceRole and profile for managed instances.
-   * This needs to be set to true when using Fargate and deployed after managed instances, for a clean rollback.
-   *
-   * @default - false
-   */
-  provisionManagedSecurityRole?: boolean;
 }
 
 /**
@@ -492,6 +502,17 @@ interface TargetGroups {
   ecs?: GuApplicationTargetGroup;
 }
 
+/**
+ * Pattern which creates the resources needed to run an application on EC2 or ECS (Elastic Container Service)
+ * behind a load balancer.
+ *
+ * See {@link EcsProps} for further details.
+ *
+ * *Migrating from EC2 to ECS?*
+ * We recommend running 1 task per EC2 instance which can be achieved by sizing the task resources and
+ * specifying the `instanceRequirements` appropriately. See {@link EcsProps.instancesRequirements}.
+ *
+ */
 export class GuLoadBalancedAppExperimental extends Construct {
   /**
    * The VPC that the pattern's load balancer, EC2 instances and/or ECS tasks are running in.
