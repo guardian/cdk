@@ -1,5 +1,11 @@
 # @guardian/cdk
 
+## 67.3.3
+
+### Patch Changes
+
+- 41ec3a2: Bump cross-spawn to resolve security vulnerability
+
 ## 67.3.2
 
 ### Patch Changes
