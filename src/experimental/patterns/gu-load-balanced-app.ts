@@ -58,7 +58,12 @@ import {
   GuUnhealthyInstancesAlarm,
 } from "../../constructs/cloudwatch";
 import type { GuStack } from "../../constructs/core";
-import { AppIdentity, GuDistributionBucketParameter, GuLoggingStreamNameParameter } from "../../constructs/core";
+import {
+  AppIdentity,
+  GuDistributionBucketParameter,
+  GuLoggingStreamNameParameter,
+  GuParameter,
+} from "../../constructs/core";
 import { GuHttpsEgressSecurityGroup, GuSecurityGroup, GuVpc, SubnetType } from "../../constructs/ec2";
 import type { ContainerRepositoryName } from "../../constructs/ecr/repository";
 import { GuRepository } from "../../constructs/ecr/repository";
@@ -148,9 +153,12 @@ export interface EcsProps {
    * Which image to run.
    * This should be the image digest (e.g. 'sha256:abc123') to ensure immutable deployments.
    *
+   * If undefined, a CloudFormation parameter named "ImageIdentifier" will be created and used
+   * to supply the image digest at deployment time.
+   *
    * @see https://docs.docker.com/dhi/core-concepts/digests
    */
-  imageIdentifier: string;
+  imageIdentifier?: string;
   cpu: number;
   memoryLimitMiB: number;
   /**
@@ -754,6 +762,12 @@ export class GuLoadBalancedAppExperimental extends Construct {
     if (ecsProps) {
       const { cpu, memoryLimitMiB, imageIdentifier, scaling, s3Config, managedInstancesCapacityProviders } = ecsProps;
 
+      const imageIdentifierPlaceholder =
+        imageIdentifier ??
+        new GuParameter(scope, "ImageIdentifier", {
+          type: "String",
+        }).valueAsString;
+
       const ecrRepoName =
         ecsProps.repositoryName ?? (scope.repositoryName ? `${scope.repositoryName}/${app}` : undefined);
       if (!ecrRepoName) {
@@ -769,7 +783,7 @@ export class GuLoadBalancedAppExperimental extends Construct {
 
       const image = new GuRepository(scope, "Repo", {
         name: ecrRepoName,
-      }).getImage(imageIdentifier);
+      }).getImage(imageIdentifierPlaceholder);
 
       const loggingStreamName = GuLoggingStreamNameParameter.getInstance(scope).valueAsString;
 
