@@ -1,10 +1,10 @@
 import { Stack } from "aws-cdk-lib";
 import { RepositoryBase } from "aws-cdk-lib/aws-ecr";
-import { ContainerImage } from "aws-cdk-lib/aws-ecs";
 import type { AddToResourcePolicyResult } from "aws-cdk-lib/aws-iam";
 import type { GithubRepositoryName } from "../../types";
 import { GuArtifactsAccountId } from "../core";
 import type { GuStack } from "../core";
+import { GuImage } from "./image";
 
 /**
  * The name of an image repository in the central artifacts account.
@@ -50,11 +50,10 @@ export class GuRepository extends RepositoryBase {
   /**
    * Reference an image in this repository.
    *
-   * @see ContainerImage.fromEcrRepository
-   * @param tag a docker tag or digest
-   * @returns a `ContainerImage` representing the specified tag or digest of this repository.
+   * @param digest a docker digest
+   * @returns a `ContainerImage` representing the specified digest of this repository.
    */
-  getImage(digestOrTag: string) {
-    return ContainerImage.fromEcrRepository(this, digestOrTag);
+  getImage(digest: string) {
+    return new GuImage(this, digest);
   }
 }
