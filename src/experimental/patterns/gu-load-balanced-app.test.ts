@@ -262,6 +262,55 @@ describe("the GuLoadBalancedAppExperimental pattern should support new ECS and h
     });
   });
 
+  it("should add the requested writeable volumes to the task definition alongside the logging volume", function () {
+    const stack = simpleGuStackForTesting({ app: "test-gu", env: { region: "eu-west-1" } });
+    new GuLoadBalancedAppExperimental(stack, {
+      monitoringConfiguration: { noMonitoring: true },
+      applicationPort: 3000,
+      access: { scope: AccessScope.PUBLIC },
+      app: "test-gu",
+      certificateProps: {
+        domainName: "domain-name-for-your-application.example",
+      },
+      ecsProps: {
+        cpu: 1024,
+        memoryLimitMiB: 2048,
+        scaling: { minimumTasks: 3, maximumTasks: 6 },
+        imageIdentifier: "sha256:12345",
+        writeableVolumeNames: ["nginx-cache", "nginx-tmp"],
+      },
+    });
+    const template = Template.fromStack(stack);
+
+    template.hasResourceProperties("AWS::ECS::TaskDefinition", {
+      Volumes: [{ Name: "logging-volume" }, { Name: "nginx-cache" }, { Name: "nginx-tmp" }],
+    });
+  });
+
+  it("should still define the logging volume (only) when no writeable volumes are requested", function () {
+    const stack = simpleGuStackForTesting({ app: "test-gu", env: { region: "eu-west-1" } });
+    new GuLoadBalancedAppExperimental(stack, {
+      monitoringConfiguration: { noMonitoring: true },
+      applicationPort: 3000,
+      access: { scope: AccessScope.PUBLIC },
+      app: "test-gu",
+      certificateProps: {
+        domainName: "domain-name-for-your-application.example",
+      },
+      ecsProps: {
+        cpu: 1024,
+        memoryLimitMiB: 2048,
+        scaling: { minimumTasks: 3, maximumTasks: 6 },
+        imageIdentifier: "sha256:12345",
+      },
+    });
+    const template = Template.fromStack(stack);
+
+    template.hasResourceProperties("AWS::ECS::TaskDefinition", {
+      Volumes: [{ Name: "logging-volume" }],
+    });
+  });
+
   it("should run the stock Fluent Bit image as the log router with Guardian config supplied inline", function () {
     const stack = simpleGuStackForTesting({ app: "test-gu", env: { region: "eu-west-1" } });
     new GuLoadBalancedAppExperimental(stack, {
