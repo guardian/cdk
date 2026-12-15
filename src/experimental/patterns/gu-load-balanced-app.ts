@@ -217,6 +217,13 @@ export interface EcsProps {
     activeProvider: GuLoadBalancedAppCapacityProviderProps;
     retainedProvider?: GuLoadBalancedAppCapacityProviderProps;
   };
+
+  /**
+   * Additional volumes, by name, to mount into the ECS task definition.
+   * These will be mounted r/w into the container at the same path as specified in the volume definition.
+   * These are provided as ephemeral volumes on the managed instance's EBS volume (root volume).
+   */
+  writeableVolumeNames?: string[];
 }
 
 /**
@@ -1062,6 +1069,9 @@ export class GuLoadBalancedAppExperimental extends Construct {
 
       // Capitalised because this is raw cfn json: cdk does not have a first-class construct for volumes yet.
       const volumes: unknown[] = [{ Name: logVolume.name }];
+      if (ecsProps.writeableVolumeNames) {
+        volumes.push(...ecsProps.writeableVolumeNames.map(name => ({ Name: name })));
+      }
 
       if (s3Config) {
         const normalizedPrefix = s3Config.path.endsWith("/") ? s3Config.path : `${s3Config.path}/`;
