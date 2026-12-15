@@ -1,4 +1,4 @@
-import { Aspects, Aws, Duration, SecretValue, Size, Tags } from "aws-cdk-lib";
+import { Aspects, Aws, Duration, Lazy, SecretValue, Size, Tags } from "aws-cdk-lib";
 import type { PredefinedMetric, TargetTrackingScalingPolicyProps } from "aws-cdk-lib/aws-applicationautoscaling";
 import { TargetTrackingScalingPolicy } from "aws-cdk-lib/aws-applicationautoscaling";
 import type { BlockDevice, CfnAutoScalingGroup, UpdatePolicy } from "aws-cdk-lib/aws-autoscaling";
@@ -561,6 +561,16 @@ export class GuLoadBalancedAppExperimental extends Construct {
    */
   public readonly ecsService?: FargateService;
   /**
+   * The volumes of the ECS task definition, as raw CloudFormation `Volumes` JSON (hence the capitalised keys: CDK does
+   * not have a first-class construct for all volume types yet). This will only be available if `ecsProps` are specified.
+   *
+   * It initially contains the log router's volume, plus the S3 Files volume if `s3Config` is set. The array is written
+   * to the task definition when the stack is synthesised, so you can push additional volumes (or modify existing ones)
+   * after construction. You are then responsible for the matching mount points, e.g. via
+   * `ecsService.taskDefinition.defaultContainer?.addMountPoints(...)`, and any volume configuration on the service.
+   */
+  public readonly volumes?: Array<Record<string, unknown>>;
+  /**
    * The load balancer listener that this pattern creates.
    */
   public readonly listener: GuHttpsApplicationListener;
@@ -1061,7 +1071,8 @@ export class GuLoadBalancedAppExperimental extends Construct {
       };
 
       // Capitalised because this is raw cfn json: cdk does not have a first-class construct for volumes yet.
-      const volumes: unknown[] = [{ Name: logVolume.name }];
+      const volumes: Array<Record<string, unknown>> = [{ Name: logVolume.name }];
+      this.volumes = volumes;
 
       if (s3Config) {
         const normalizedPrefix = s3Config.path.endsWith("/") ? s3Config.path : `${s3Config.path}/`;
@@ -1224,7 +1235,8 @@ export class GuLoadBalancedAppExperimental extends Construct {
       }
 
       const cfnTaskDefinition = taskDefinition.node.defaultChild as CfnTaskDefinition;
-      cfnTaskDefinition.addPropertyOverride("Volumes", volumes);
+      // Lazy, so that volumes added to `this.volumes` after construction are included
+      cfnTaskDefinition.addPropertyOverride("Volumes", Lazy.any({ produce: () => volumes }));
 
       logRouter.addMountPoints({
         containerPath: LOGGING_SIDECAR_WRITABLE_PATH,
