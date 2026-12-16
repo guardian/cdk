@@ -1182,30 +1182,28 @@ export class GuLoadBalancedAppExperimental extends Construct {
         );
         ecsService.node.addDependency(...mountTargets);
 
-        const actions: string[] = ["s3files:ClientMount"];
-
         taskDefinition.addToTaskRolePolicy(
           new PolicyStatement({
             effect: Effect.ALLOW,
-            actions,
+            actions: ["s3files:ClientMount"],
             resources: [fileSystem.attrFileSystemArn],
           }),
         );
 
         // Direct S3 access for read optimization
-        taskDefinition.addToTaskRolePolicy(
-          new PolicyStatement({
-            effect: Effect.ALLOW,
-            actions: ["s3:ListBucket"],
-            resources: [bucketArn],
-          }),
-        );
+        const listBucketStatement = new PolicyStatement({
+          effect: Effect.ALLOW,
+          actions: ["s3:ListBucket"],
+          resources: [bucketArn],
+        });
+        listBucketStatement.addCondition("StringLike", { "s3:prefix": `${normalizedPrefix}` });
+        taskDefinition.addToTaskRolePolicy(listBucketStatement);
 
         taskDefinition.addToTaskRolePolicy(
           new PolicyStatement({
             effect: Effect.ALLOW,
             actions: ["s3:GetObject", "s3:GetObjectVersion"],
-            resources: [`${bucketArn}/*`],
+            resources: [`${bucketArn}/${normalizedPrefix}*`],
           }),
         );
 
