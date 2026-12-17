@@ -28,7 +28,7 @@ import type { AppAccess, GuAsgCapacity } from "../../types";
 import { getTemplateAfterAspectInvocation, GuTemplate, simpleGuStackForTesting } from "../../utils/test";
 import { acknowledgeUnusedParameters } from "../../utils/test/validations";
 import { RollingUpdateDurations } from "./ec2-app";
-import { getDefaultS3ConfigMount, GuLoadBalancedAppExperimental } from "./gu-load-balanced-app";
+import { EBS_VOLUME_MOUNT_PATH, getDefaultS3ConfigMount, GuLoadBalancedAppExperimental } from "./gu-load-balanced-app";
 import {
   GUARDIAN_FLUENT_BIT_PARSERS,
   guardianFluentBitConfig,
@@ -259,6 +259,80 @@ describe("the GuLoadBalancedAppExperimental pattern should support new ECS and h
           ]),
         }),
       ]),
+    });
+  });
+
+  it("should create a per-task EBS volume, mounted read-write at /var/ebs, when ebsVolumeSizeGiB is set", function () {
+    const stack = simpleGuStackForTesting({ app: "test-gu", env: { region: "eu-west-1" } });
+    new GuLoadBalancedAppExperimental(stack, {
+      monitoringConfiguration: { noMonitoring: true },
+      applicationPort: 3000,
+      access: { scope: AccessScope.PUBLIC },
+      app: "test-gu",
+      certificateProps: {
+        domainName: "domain-name-for-your-application.example",
+      },
+      ecsProps: {
+        cpu: 1024,
+        memoryLimitMiB: 2048,
+        scaling: { minimumTasks: 3, maximumTasks: 6 },
+        imageIdentifier: "sha256:12345",
+        managedInstancesCapacityProviders: { activeProvider: { versionName: "v1" } },
+        ebsVolumeSizeGiB: 10,
+      },
+    });
+    const template = Template.fromStack(stack);
+
+    template.hasResourceProperties("AWS::ECS::TaskDefinition", {
+      Volumes: [{ Name: "logging-volume" }, { Name: "ebs", ConfiguredAtLaunch: true }],
+      ContainerDefinitions: Match.arrayWith([
+        Match.objectLike({
+          Name: "test-gu",
+          MountPoints: [{ ContainerPath: EBS_VOLUME_MOUNT_PATH, SourceVolume: "ebs", ReadOnly: false }],
+        }),
+      ]),
+    });
+
+    template.hasResourceProperties("AWS::ECS::Service", {
+      VolumeConfigurations: [
+        {
+          Name: "ebs",
+          ManagedEBSVolume: Match.objectLike({
+            SizeInGiB: 10,
+            VolumeType: "gp3",
+            FilesystemType: "xfs",
+            Encrypted: true,
+          }),
+        },
+      ],
+    });
+  });
+
+  it("should only define the logging volume, and no EBS volume configuration, by default", function () {
+    const stack = simpleGuStackForTesting({ app: "test-gu", env: { region: "eu-west-1" } });
+    new GuLoadBalancedAppExperimental(stack, {
+      monitoringConfiguration: { noMonitoring: true },
+      applicationPort: 3000,
+      access: { scope: AccessScope.PUBLIC },
+      app: "test-gu",
+      certificateProps: {
+        domainName: "domain-name-for-your-application.example",
+      },
+      ecsProps: {
+        cpu: 1024,
+        memoryLimitMiB: 2048,
+        scaling: { minimumTasks: 3, maximumTasks: 6 },
+        imageIdentifier: "sha256:12345",
+        managedInstancesCapacityProviders: { activeProvider: { versionName: "v1" } },
+      },
+    });
+    const template = Template.fromStack(stack);
+
+    template.hasResourceProperties("AWS::ECS::TaskDefinition", {
+      Volumes: [{ Name: "logging-volume" }],
+    });
+    template.hasResourceProperties("AWS::ECS::Service", {
+      VolumeConfigurations: Match.absent(),
     });
   });
 
