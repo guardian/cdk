@@ -62,6 +62,40 @@ describe("the GuLoadBalancedAppExperimental pattern should support new ECS and h
     expect(Template.fromStack(stack).toJSON()).toMatchSnapshot();
   });
 
+  it("should create an ImageDigest parameter when imageIdentifier is parameterized", function () {
+    const stack = simpleGuStackForTesting({ app: "test-gu", env: { region: "eu-west-1" } });
+    new GuLoadBalancedAppExperimental(stack, {
+      monitoringConfiguration: { noMonitoring: true },
+      applicationPort: 3000,
+      access: { scope: AccessScope.PUBLIC },
+      app: "test-gu",
+      certificateProps: {
+        domainName: "domain-name-for-your-application.example",
+      },
+      ecsProps: {
+        imageIdentifier: { parameterized: true, initial: "sha256:initial" },
+        cpu: 1024,
+        memoryLimitMiB: 2048,
+        scaling: { minimumTasks: 3, maximumTasks: 6 },
+        managedInstancesCapacityProviders: {
+          activeProvider: {
+            versionName: "v1",
+          },
+        },
+      },
+    });
+
+    const template = Template.fromStack(stack);
+    template.hasParameter("ImageDigest", { Type: "String", Default: "sha256:initial" });
+    template.hasResourceProperties("AWS::ECS::TaskDefinition", {
+      ContainerDefinitions: Match.arrayWith([
+        Match.objectLike({
+          Image: { "Fn::Join": Match.anyValue() },
+        }),
+      ]),
+    });
+  });
+
   it("should create S3 Files resources and mount them in the ECS task definition", function () {
     const stack = simpleGuStackForTesting({ app: "test-gu", env: { region: "eu-west-1" } });
     new GuLoadBalancedAppExperimental(stack, {
