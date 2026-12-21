@@ -3,47 +3,17 @@
 The application container in the ECS task has a read-only root filesystem (to comply with FSBP ECS.5), so anything the
 app needs to write to must be on a volume.
 
-`GuLoadBalancedAppExperimental` exposes the task definition's raw CloudFormation `Volumes` as
-`pattern.volumes`. It is only set when `ecsProps` is provided, and starts with the log router's `logging-volume` (plus
-the S3 Files volume if `s3Config` is set). Anything you push to it before synthesis is added to the task definition.
+`GuLoadBalancedAppExperimental` exposes the task definition's volumes as `pattern.volumes`, typed as
+`CfnTaskDefinition.VolumeProperty[]`. It is only set when `ecsProps` is provided, and starts with the log router's
+`logging-volume` (plus the S3 Files volume if `s3Config` is set). Anything you push to it before synthesis is added to
+the task definition.
 
-Because this is raw CloudFormation JSON, keys are capitalised (`Name`, `ConfiguredAtLaunch`). Adding a volume is only half
-the job: you must also mount it in the container, and (for EBS) configure it on the service.
+Adding a volume is only half the job: you must also mount it in the container, and (for EBS) configure it on the service.
 
 > Use `taskDefinition.findContainer(app)` to get the application container. The app container is the one named after
 > your `app` prop.
 
-## Option 1: a named volume on the managed instance's disk
-
-A volume with only a `Name` is an ephemeral, task-scoped volume. On ECS Managed Instances it is backed by the instance's
-EBS root volume.
-
-```ts
-const pattern = new GuLoadBalancedAppExperimental(stack, {
-  app: "my-app",
-  // ...
-});
-
-pattern.volumes?.push({ Name: "scratch" });
-
-pattern.ecsService?.taskDefinition.findContainer("my-app")?.addMountPoints({
-  containerPath: "/var/scratch",
-  sourceVolume: "scratch",
-  readOnly: false,
-});
-```
-
-Things to know:
-
-- **There is no size limit per volume or per task.** The only cap is the free space on the instance's root volume, which
-  is shared with the OS, container images and every other task on that instance. A runaway task can fill it and
-  affect all tasks on the instance.
-- The data is removed when the task stops.
-- Size the root volume with `storageSizeGiB` on the capacity provider's storage configuration, and alarm on disk usage.
-- If using this for nginx, set limits such as `client_max_body_size` and `proxy_max_temp_file_size`, and always set
-  `max_size` on any `proxy_cache_path`; without it the cache grows until the disk is full.
-
-## Option 2: an EBS volume per task
+## Option 1: an EBS volume per task (preferred)
 
 ECS can create a new EBS volume for each task when it starts, and delete it when the task stops. This gives each task a
 fixed-size, isolated disk, so one task cannot use up another's space or the instance's root volume. EBS volumes are
@@ -82,7 +52,7 @@ pattern.ecsService?.addVolume(volume);
 
 // ...and declares the volume on the task definition as configured at launch.
 // This is needed because the pattern writes `pattern.volumes` over the task definition's volumes.
-pattern.volumes?.push({ Name: volume.name, ConfiguredAtLaunch: true });
+pattern.volumes?.push({ name: volume.name, configuredAtLaunch: true });
 ```
 
 Things to know:
@@ -102,3 +72,34 @@ Things to know:
 - You pay for the whole provisioned size of each task's volume.
 - The pattern's `volumes` array replaces the task definition's volumes, so volumes added with
   `taskDefinition.addVolume(...)` are not included. Push them to `pattern.volumes` instead.
+
+## Option 2: a named volume on the managed instance's disk
+
+A volume with only a `name` is an ephemeral, task-scoped volume. On ECS Managed Instances it is backed by the instance's
+EBS root volume.
+
+```ts
+const pattern = new GuLoadBalancedAppExperimental(stack, {
+  app: "my-app",
+  // ...
+});
+
+pattern.volumes?.push({ name: "scratch" });
+
+pattern.ecsService?.taskDefinition.findContainer("my-app")?.addMountPoints({
+  containerPath: "/var/scratch",
+  sourceVolume: "scratch",
+  readOnly: false,
+});
+```
+
+Things to know:
+
+- **This storage is shared.** It uses free space on the instance's root volume, which is also used by the OS, container
+  images, and every other task on that instance. **If one task fills the disk, other tasks on the same instance can fail
+  too.**
+- **There is no size limit per volume or per task.** The limit is the free space on the instance's root volume.
+- The data is removed when the task stops.
+- Size the root volume with `storageSizeGiB` on the capacity provider's storage configuration, and alarm on disk usage.
+- If using this for nginx, set limits such as `client_max_body_size` and `proxy_max_temp_file_size`, and always set
+  `max_size` on any `proxy_cache_path`; without it the cache grows until the disk is full.

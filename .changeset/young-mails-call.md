@@ -1,5 +1,5 @@
 ---
-"@guardian/cdk": patch
+"@guardian/cdk": minor
 ---
 
-Allow callling code to amend the volume list before synth, and document how to use.
+Allow calling code to amend the `GuLoadBalancedAppExperimental` volume list before synth, and document how to use.

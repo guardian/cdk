@@ -561,15 +561,14 @@ export class GuLoadBalancedAppExperimental extends Construct {
    */
   public readonly ecsService?: FargateService;
   /**
-   * The volumes of the ECS task definition, as raw CloudFormation `Volumes` JSON (hence the capitalised keys: CDK does
-   * not have a first-class construct for all volume types yet). This will only be available if `ecsProps` are specified.
+   * The volumes of the ECS task definition. This will only be available if `ecsProps` are specified.
    *
    * It initially contains the log router's volume, plus the S3 Files volume if `s3Config` is set. The array is written
    * to the task definition when the stack is synthesised, so you can push additional volumes (or modify existing ones)
    * after construction. You are then responsible for the matching mount points, e.g. via
    * `ecsService.taskDefinition.defaultContainer?.addMountPoints(...)`, and any volume configuration on the service.
    */
-  public readonly volumes?: Array<Record<string, unknown>>;
+  public readonly volumes?: CfnTaskDefinition.VolumeProperty[];
   /**
    * The load balancer listener that this pattern creates.
    */
@@ -1070,8 +1069,7 @@ export class GuLoadBalancedAppExperimental extends Construct {
         name: "logging-volume",
       };
 
-      // Capitalised because this is raw cfn json: cdk does not have a first-class construct for volumes yet.
-      const volumes: Array<Record<string, unknown>> = [{ Name: logVolume.name }];
+      const volumes: CfnTaskDefinition.VolumeProperty[] = [{ name: logVolume.name }];
       this.volumes = volumes;
 
       if (s3Config) {
@@ -1224,19 +1222,18 @@ export class GuLoadBalancedAppExperimental extends Construct {
           readOnly: true,
         });
 
-        // Capitalised because this is raw cfn json: cdk does not have a first-class construct for S3 Files volumes yet.
         volumes.push({
-          Name: `s3files-volume`,
-          S3FilesVolumeConfiguration: {
-            FileSystemArn: fileSystem.attrFileSystemArn,
-            RootDirectory: "/",
+          name: "s3files-volume",
+          s3FilesVolumeConfiguration: {
+            fileSystemArn: fileSystem.attrFileSystemArn,
+            rootDirectory: "/",
           },
         });
       }
 
       const cfnTaskDefinition = taskDefinition.node.defaultChild as CfnTaskDefinition;
       // Lazy, so that volumes added to `this.volumes` after construction are included
-      cfnTaskDefinition.addPropertyOverride("Volumes", Lazy.any({ produce: () => volumes }));
+      cfnTaskDefinition.volumes = Lazy.any({ produce: () => volumes });
 
       logRouter.addMountPoints({
         containerPath: LOGGING_SIDECAR_WRITABLE_PATH,

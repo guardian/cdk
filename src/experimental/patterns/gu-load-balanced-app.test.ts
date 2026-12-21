@@ -303,7 +303,7 @@ describe("the GuLoadBalancedAppExperimental pattern should support new ECS and h
       },
     });
 
-    app.volumes?.push({ Name: "extra-volume", ConfiguredAtLaunch: true });
+    app.volumes?.push({ name: "extra-volume", configuredAtLaunch: true });
 
     const template = Template.fromStack(stack);
 
