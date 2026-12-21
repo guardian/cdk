@@ -262,6 +262,59 @@ describe("the GuLoadBalancedAppExperimental pattern should support new ECS and h
     });
   });
 
+  it("should include volumes added to the exposed volumes array after construction", function () {
+    const stack = simpleGuStackForTesting({ app: "test-gu", env: { region: "eu-west-1" } });
+    const app = new GuLoadBalancedAppExperimental(stack, {
+      monitoringConfiguration: { noMonitoring: true },
+      applicationPort: 3000,
+      access: { scope: AccessScope.PUBLIC },
+      app: "test-gu",
+      certificateProps: {
+        domainName: "domain-name-for-your-application.example",
+      },
+      ecsProps: {
+        cpu: 1024,
+        memoryLimitMiB: 2048,
+        scaling: { minimumTasks: 3, maximumTasks: 6 },
+        imageIdentifier: "sha256:12345",
+        managedInstancesCapacityProviders: { activeProvider: { versionName: "v1" } },
+      },
+    });
+
+    app.volumes?.push({ name: "extra-volume", configuredAtLaunch: true });
+
+    const template = Template.fromStack(stack);
+
+    template.hasResourceProperties("AWS::ECS::TaskDefinition", {
+      Volumes: [{ Name: "logging-volume" }, { Name: "extra-volume", ConfiguredAtLaunch: true }],
+    });
+  });
+
+  it("should only define the logging volume by default", function () {
+    const stack = simpleGuStackForTesting({ app: "test-gu", env: { region: "eu-west-1" } });
+    new GuLoadBalancedAppExperimental(stack, {
+      monitoringConfiguration: { noMonitoring: true },
+      applicationPort: 3000,
+      access: { scope: AccessScope.PUBLIC },
+      app: "test-gu",
+      certificateProps: {
+        domainName: "domain-name-for-your-application.example",
+      },
+      ecsProps: {
+        cpu: 1024,
+        memoryLimitMiB: 2048,
+        scaling: { minimumTasks: 3, maximumTasks: 6 },
+        imageIdentifier: "sha256:12345",
+        managedInstancesCapacityProviders: { activeProvider: { versionName: "v1" } },
+      },
+    });
+    const template = Template.fromStack(stack);
+
+    template.hasResourceProperties("AWS::ECS::TaskDefinition", {
+      Volumes: [{ Name: "logging-volume" }],
+    });
+  });
+
   it("should run the stock Fluent Bit image as the log router with Guardian config supplied inline", function () {
     const stack = simpleGuStackForTesting({ app: "test-gu", env: { region: "eu-west-1" } });
     new GuLoadBalancedAppExperimental(stack, {
