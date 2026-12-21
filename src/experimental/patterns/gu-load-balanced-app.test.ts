@@ -190,7 +190,7 @@ describe("the GuLoadBalancedAppExperimental pattern should support new ECS and h
           FromPort: 2049,
           IpProtocol: "tcp",
           SourceSecurityGroupId: {
-            "Fn::GetAtt": [Match.stringLikeRegexp("^GuHttpsEgressSecurityGroup"), "GroupId"],
+            "Fn::GetAtt": [Match.stringLikeRegexp("^EcsTasksSecurityGroup"), "GroupId"],
           },
           ToPort: 2049,
         }),

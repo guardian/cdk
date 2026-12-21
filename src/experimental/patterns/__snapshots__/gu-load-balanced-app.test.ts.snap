@@ -2654,7 +2654,7 @@ exports[`the GuLoadBalancedAppExperimental pattern should support new ECS and hy
       "GuRepository",
       "GuArtifactsAccountId",
       "GuLoggingStreamNameParameter",
-      "GuHttpsEgressSecurityGroup",
+      "GuSecurityGroup",
       "GuECSManagedInstanceRoleExperimental",
       "GuECSInstanceRolePolicyForManagedInstancesExperimental",
       "GuRiffRaffDeploymentIdParameterExperimental",
@@ -2988,7 +2988,7 @@ exports[`the GuLoadBalancedAppExperimental pattern should support new ECS and hy
             "SecurityGroups": [
               {
                 "Fn::GetAtt": [
-                  "GuHttpsEgressSecurityGroupTestguecs783F2306",
+                  "EcsTasksSecurityGroupTestgu0E5A1C9F",
                   "GroupId",
                 ],
               },
@@ -3451,9 +3451,9 @@ exports[`the GuLoadBalancedAppExperimental pattern should support new ECS and hy
       },
       "Type": "AWS::IAM::Role",
     },
-    "GuHttpsEgressSecurityGroupTestguecs783F2306": {
+    "EcsTasksSecurityGroupTestgu0E5A1C9F": {
       "Properties": {
-        "GroupDescription": "Allow all outbound HTTPS traffic",
+        "GroupDescription": "GuCDK pattern security group for load-balanced ECS tasks",
         "SecurityGroupEgress": [
           {
             "CidrIp": "0.0.0.0/0",
@@ -3466,7 +3466,7 @@ exports[`the GuLoadBalancedAppExperimental pattern should support new ECS and hy
         "Tags": [
           {
             "Key": "App",
-            "Value": "test-gu-ecs",
+            "Value": "test-gu",
           },
           {
             "Key": "gu:cdk:version",
@@ -3491,13 +3491,13 @@ exports[`the GuLoadBalancedAppExperimental pattern should support new ECS and hy
       },
       "Type": "AWS::EC2::SecurityGroup",
     },
-    "GuHttpsEgressSecurityGroupTestguecsfromTestLoadBalancerTestguSecurityGroup48DFF40930009FAA3069": {
+    "EcsTasksSecurityGroupTestgufromTestLoadBalancerTestguSecurityGroup48DFF40930003620682D": {
       "Properties": {
         "Description": "Load balancer to target",
         "FromPort": 3000,
         "GroupId": {
           "Fn::GetAtt": [
-            "GuHttpsEgressSecurityGroupTestguecs783F2306",
+            "EcsTasksSecurityGroupTestgu0E5A1C9F",
             "GroupId",
           ],
         },
@@ -3684,12 +3684,12 @@ exports[`the GuLoadBalancedAppExperimental pattern should support new ECS and hy
       },
       "Type": "AWS::EC2::SecurityGroup",
     },
-    "LoadBalancerTestguSecurityGrouptoTestGuHttpsEgressSecurityGroupTestguecsB707C20F300037C41A41": {
+    "LoadBalancerTestguSecurityGrouptoTestEcsTasksSecurityGroupTestguDEDA593B300073F9D80F": {
       "Properties": {
         "Description": "Load balancer to target",
         "DestinationSecurityGroupId": {
           "Fn::GetAtt": [
-            "GuHttpsEgressSecurityGroupTestguecs783F2306",
+            "EcsTasksSecurityGroupTestgu0E5A1C9F",
             "GroupId",
           ],
         },
@@ -3894,7 +3894,7 @@ exports[`the GuLoadBalancedAppExperimental pattern should support new ECS and hy
               "SecurityGroups": [
                 {
                   "Fn::GetAtt": [
-                    "GuHttpsEgressSecurityGroupTestguecs783F2306",
+                    "EcsTasksSecurityGroupTestgu0E5A1C9F",
                     "GroupId",
                   ],
                 },
