@@ -137,14 +137,36 @@ describe("the GuLoadBalancedAppExperimental pattern should support new ECS and h
         ]),
       },
     });
+    const prefixedObjectArn = {
+      "Fn::Join": [
+        "",
+        [
+          "arn:",
+          { Ref: "AWS::Partition" },
+          ":s3:::",
+          { Ref: "DistributionBucketName" },
+          "/test-stack/TEST/test-gu/conf/*",
+        ],
+      ],
+    };
     template.hasResourceProperties("AWS::IAM::Policy", {
       Roles: [{ Ref: Match.stringLikeRegexp("^EcsTaskDefinitionTaskRole") }],
       PolicyDocument: {
         Statement: Match.arrayWith([
           Match.objectLike({
+            Action: "s3:ListBucket",
+            Condition: {
+              StringLike: {
+                "s3:prefix": "test-stack/TEST/test-gu/conf/",
+              },
+            },
+            Effect: "Allow",
+            Resource: bucketArn,
+          }),
+          Match.objectLike({
             Action: ["s3:GetObject", "s3:GetObjectVersion"],
             Effect: "Allow",
-            Resource: objectArn,
+            Resource: prefixedObjectArn,
           }),
         ]),
       },
