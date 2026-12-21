@@ -45,7 +45,7 @@
     "aws-cdk": "2.1135.0",
     "aws-cdk-lib": "2.263.0",
     "constructs": "10.8.1",
-    "eslint": "^10.13.0",
+    "eslint": "^9.39.2",
     "eslint-plugin-custom-rules": "file:tools/eslint",
     "gh-pages": "^6.3.0",
     "jest": "30.5.2",
