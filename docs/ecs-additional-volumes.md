@@ -3,19 +3,19 @@
 The application container in the ECS task has a read-only root filesystem (to comply with FSBP ECS.5), so anything the
 app needs to write to must be on a volume.
 
-`GuLoadBalancedAppExperimental` exposes the task definition's raw CloudFormation `Volumes` as
-`pattern.volumes`. It is only set when `ecsProps` is provided, and starts with the log router's `logging-volume` (plus
-the S3 Files volume if `s3Config` is set). Anything you push to it before synthesis is added to the task definition.
+`GuLoadBalancedAppExperimental` exposes the task definition's volumes as `pattern.volumes`, typed as
+`CfnTaskDefinition.VolumeProperty[]`. It is only set when `ecsProps` is provided, and starts with the log router's
+`logging-volume` (plus the S3 Files volume if `s3Config` is set). Anything you push to it before synthesis is added to
+the task definition.
 
-Because this is raw CloudFormation JSON, keys are capitalised (`Name`, `ConfiguredAtLaunch`). Adding a volume is only half
-the job: you must also mount it in the container, and (for EBS) configure it on the service.
+Adding a volume is only half the job: you must also mount it in the container, and (for EBS) configure it on the service.
 
 > Use `taskDefinition.findContainer(app)` to get the application container. The app container is the one named after
 > your `app` prop.
 
 ## Option 1: a named volume on the managed instance's disk
 
-A volume with only a `Name` is an ephemeral, task-scoped volume. On ECS Managed Instances it is backed by the instance's
+A volume with only a `name` is an ephemeral, task-scoped volume. On ECS Managed Instances it is backed by the instance's
 EBS root volume.
 
 ```ts
@@ -24,7 +24,7 @@ const pattern = new GuLoadBalancedAppExperimental(stack, {
   // ...
 });
 
-pattern.volumes?.push({ Name: "scratch" });
+pattern.volumes?.push({ name: "scratch" });
 
 pattern.ecsService?.taskDefinition.findContainer("my-app")?.addMountPoints({
   containerPath: "/var/scratch",
@@ -82,7 +82,7 @@ pattern.ecsService?.addVolume(volume);
 
 // ...and declares the volume on the task definition as configured at launch.
 // This is needed because the pattern writes `pattern.volumes` over the task definition's volumes.
-pattern.volumes?.push({ Name: volume.name, ConfiguredAtLaunch: true });
+pattern.volumes?.push({ name: volume.name, configuredAtLaunch: true });
 ```
 
 Things to know:
