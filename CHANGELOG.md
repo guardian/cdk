@@ -1,5 +1,11 @@
 # @guardian/cdk
 
+## 67.4.0
+
+### Minor Changes
+
+- 05c0340: Allow calling code to amend the `GuLoadBalancedAppExperimental` volume list before synth, and document how to use.
+
 ## 67.3.5
 
 ### Patch Changes
