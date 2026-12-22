@@ -10,7 +10,15 @@ import {
   UserPoolIdentityProviderGoogle,
 } from "aws-cdk-lib/aws-cognito";
 import type { InstanceRequirementsConfig, InstanceType, ISecurityGroup, ISubnet, IVpc } from "aws-cdk-lib/aws-ec2";
-import { CfnSecurityGroupEgress, CpuManufacturer, InstanceGeneration, Peer, Port, UserData } from "aws-cdk-lib/aws-ec2";
+import {
+  CfnSecurityGroupEgress,
+  CpuManufacturer,
+  EbsDeviceVolumeType,
+  InstanceGeneration,
+  Peer,
+  Port,
+  UserData,
+} from "aws-cdk-lib/aws-ec2";
 import type { CfnService, CfnTaskDefinition, Volume } from "aws-cdk-lib/aws-ecs";
 import {
   Cluster,
@@ -19,6 +27,7 @@ import {
   ContainerInsights,
   CpuArchitecture,
   FargateService,
+  FileSystemType,
   FireLensLogDriver,
   FirelensLogRouterType,
   LogDriver,
@@ -27,6 +36,7 @@ import {
   OperatingSystemFamily,
   PropagatedTagSource,
   PropagateManagedInstancesTags,
+  ServiceManagedVolume,
   TaskDefinition,
   VersionConsistency,
 } from "aws-cdk-lib/aws-ecs";
@@ -99,6 +109,12 @@ import {
   LOGGING_SIDECAR_WRITABLE_PATH,
   loggingSidecarEnvironment,
 } from "./logging-sidecar";
+
+/**
+ * Where the per-task EBS volume (see {@link EcsProps.ebsVolumeSizeGiB}) is mounted in the application container.
+ */
+export const EBS_VOLUME_MOUNT_PATH = "/var/ebs";
+const EBS_VOLUME_NAME = "ebs";
 
 /**
  * This interface defines the configuration for mounting an S3 Files file system into a container.
@@ -217,6 +233,26 @@ export interface EcsProps {
     activeProvider: GuLoadBalancedAppCapacityProviderProps;
     retainedProvider?: GuLoadBalancedAppCapacityProviderProps;
   };
+
+  /**
+   * The size, in GiB, of a dedicated EBS volume created for each task, mounted read-write in the application
+   * container at {@link EBS_VOLUME_MOUNT_PATH}. The volume is created when the task starts and deleted when it stops.
+   *
+   * Use this for scratch space (e.g. nginx caches and buffers) so that a task cannot fill the managed instance's
+   * root volume, which is shared with every other task on the instance. Omit it if no extra disk is needed.
+   *
+   * ECS allows at most one EBS volume per task, so applications needing several writeable directories should place
+   * them beneath {@link EBS_VOLUME_MOUNT_PATH}. The application container has a read-only root filesystem, so:
+   *  - Any symlinks (e.g. `/var/cache/nginx -> /var/ebs/nginx-cache`) must be created when the image is built, in the
+   *    Dockerfile. They will dangle until the volume is mounted.
+   *  - The target directories do not exist on the fresh volume, so the entrypoint must create them at startup, e.g.
+   *    `mkdir -p /var/ebs/nginx-cache`.
+   *  - If the container runs as a non-root user, set `USER` in the Dockerfile; ECS then configures group-based
+   *    permissions on the volume so that user can write to it. No `chown` is needed. A root container has full access.
+   *
+   * @see https://docs.aws.amazon.com/AmazonECS/latest/developerguide/ebs-volumes.html
+   */
+  ebsVolumeSizeGiB?: number;
 }
 
 /**
@@ -974,9 +1010,25 @@ export class GuLoadBalancedAppExperimental extends Construct {
       //
       // AWS CDK docs use FargateService in their example of a managed instances capacity provider:
       // https://docs.aws.amazon.com/cdk/api/v2/docs/aws-cdk-lib.aws_ecs.ManagedInstancesCapacityProvider.html
+      const ebsVolume =
+        ecsProps.ebsVolumeSizeGiB !== undefined
+          ? new ServiceManagedVolume(scope, "EbsVolume", {
+              name: EBS_VOLUME_NAME,
+              // The role is omitted so CDK generates one with the AmazonECSInfrastructureRolePolicyForVolumes policy
+              managedEBSVolume: {
+                size: Size.gibibytes(ecsProps.ebsVolumeSizeGiB),
+                volumeType: EbsDeviceVolumeType.GP3,
+                fileSystemType: FileSystemType.XFS,
+                encrypted: true,
+              },
+            })
+          : undefined;
+      ebsVolume?.mountIn(appContainer, { containerPath: EBS_VOLUME_MOUNT_PATH, readOnly: false });
+
       const ecsService = new FargateService(scope, "EcsService", {
         cluster,
         taskDefinition,
+        volumeConfigurations: ebsVolume ? [ebsVolume] : undefined,
         vpcSubnets: { subnets: privateSubnets },
         // Important for service deployments; with the AWS defaults the service can be scaled down when deploying
         minHealthyPercent: 100,
@@ -1062,6 +1114,10 @@ export class GuLoadBalancedAppExperimental extends Construct {
 
       // Capitalised because this is raw cfn json: cdk does not have a first-class construct for volumes yet.
       const volumes: unknown[] = [{ Name: logVolume.name }];
+      if (ebsVolume) {
+        // ConfiguredAtLaunch tells ECS the volume is defined by the service's `volumeConfigurations`
+        volumes.push({ Name: ebsVolume.name, ConfiguredAtLaunch: true });
+      }
 
       if (s3Config) {
         const normalizedPrefix = s3Config.path.endsWith("/") ? s3Config.path : `${s3Config.path}/`;
