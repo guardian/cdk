@@ -97,11 +97,11 @@ describe("the GuLoadBalancedAppExperimental pattern should support new ECS and h
       },
       Prefix: "test-stack/TEST/test-gu/conf/",
       RoleArn: {
-        "Fn::GetAtt": [Match.stringLikeRegexp("^S3FilesRole"), "Arn"],
+        "Fn::GetAtt": [Match.stringLikeRegexp("S3FilesRole"), "Arn"],
       },
     });
     template.hasResource("AWS::S3Files::FileSystem", {
-      DependsOn: Match.arrayWith([Match.stringLikeRegexp("^S3FilesRoleDefaultPolicy")]),
+      DependsOn: Match.arrayWith([Match.stringLikeRegexp("S3FilesRoleDefaultPolicy")]),
     });
     const bucketArn = {
       "Fn::Join": ["", ["arn:", { Ref: "AWS::Partition" }, ":s3:::", { Ref: "DistributionBucketName" }]],
@@ -110,7 +110,7 @@ describe("the GuLoadBalancedAppExperimental pattern should support new ECS and h
       "Fn::Join": ["", ["arn:", { Ref: "AWS::Partition" }, ":s3:::", { Ref: "DistributionBucketName" }, "/*"]],
     };
     template.hasResourceProperties("AWS::IAM::Policy", {
-      Roles: [{ Ref: Match.stringLikeRegexp("^S3FilesRole") }],
+      Roles: [{ Ref: Match.stringLikeRegexp("S3FilesRole") }],
       PolicyDocument: {
         Statement: Match.arrayWith([
           Match.objectLike({
@@ -150,7 +150,7 @@ describe("the GuLoadBalancedAppExperimental pattern should support new ECS and h
       ],
     };
     template.hasResourceProperties("AWS::IAM::Policy", {
-      Roles: [{ Ref: Match.stringLikeRegexp("^EcsTaskDefinitionTaskRole") }],
+      Roles: [{ Ref: Match.stringLikeRegexp("EcsTaskDefinitionTaskRole") }],
       PolicyDocument: {
         Statement: Match.arrayWith([
           Match.objectLike({
@@ -175,11 +175,11 @@ describe("the GuLoadBalancedAppExperimental pattern should support new ECS and h
     template.resourceCountIs("AWS::S3Files::MountTarget", 3);
     template.hasResourceProperties("AWS::S3Files::MountTarget", {
       FileSystemId: {
-        "Fn::GetAtt": [Match.stringLikeRegexp("^S3FilesFileSystem"), "FileSystemId"],
+        "Fn::GetAtt": [Match.stringLikeRegexp("S3FilesFileSystem"), "FileSystemId"],
       },
       SecurityGroups: [
         {
-          "Fn::GetAtt": [Match.stringLikeRegexp("^S3FilesMountTargetSecurityGroup"), "GroupId"],
+          "Fn::GetAtt": [Match.stringLikeRegexp("S3FilesMountTargetSecurityGroup"), "GroupId"],
         },
       ],
     });
@@ -198,7 +198,7 @@ describe("the GuLoadBalancedAppExperimental pattern should support new ECS and h
     });
     template.hasResourceProperties("AWS::EC2::SecurityGroupEgress", {
       DestinationSecurityGroupId: {
-        "Fn::GetAtt": [Match.stringLikeRegexp("^S3FilesMountTargetSecurityGroup"), "GroupId"],
+        "Fn::GetAtt": [Match.stringLikeRegexp("S3FilesMountTargetSecurityGroup"), "GroupId"],
       },
       FromPort: 2049,
       IpProtocol: "tcp",
@@ -206,7 +206,7 @@ describe("the GuLoadBalancedAppExperimental pattern should support new ECS and h
     });
 
     template.hasResource("AWS::ECS::Service", {
-      DependsOn: Match.arrayWith([Match.stringLikeRegexp("^S3FilesMountTarget")]),
+      DependsOn: Match.arrayWith([Match.stringLikeRegexp("S3FilesMountTarget")]),
     });
 
     template.hasResourceProperties("AWS::ECS::TaskDefinition", {
@@ -215,7 +215,7 @@ describe("the GuLoadBalancedAppExperimental pattern should support new ECS and h
           Name: "s3files-volume",
           S3FilesVolumeConfiguration: {
             FileSystemArn: {
-              "Fn::GetAtt": [Match.stringLikeRegexp("^S3FilesFileSystem"), "FileSystemArn"],
+              "Fn::GetAtt": [Match.stringLikeRegexp("S3FilesFileSystem"), "FileSystemArn"],
             },
             RootDirectory: "/",
           },
@@ -1125,7 +1125,7 @@ describe("the GuLoadBalancedAppExperimental pattern should support new ECS and h
       CapacityProviderStrategy: [
         {
           CapacityProvider: {
-            Ref: "v2ManagedInstancesCapacityProviderAED12C0B",
+            Ref: "Testguv2ManagedInstancesCapacityProvider52523065",
           },
           Weight: 1,
         },
@@ -2392,7 +2392,7 @@ UserData from accessed construct`);
       Properties: {
         Name: `/infosec/waf/services/TEST/test-gu-ec2-app-alb-arn`,
         Description: `The ARN of the ALB for TEST-test-gu-ec2-app.`,
-        Value: { Ref: "LoadBalancerTestguec2appC77A055C" },
+        Value: { Ref: "Testguec2appLoadBalancerTestguec2app5DF95D48" },
         Tier: "Standard",
         DataType: "text",
       },
@@ -2995,6 +2995,36 @@ describe("the GuLoadBalancedAppExperimental pattern should support s3 sync for E
       },
     });
     expect(Template.fromStack(stack).toJSON()).toMatchSnapshot();
+  });
+
+  it("should allow multiple ECS apps in the same GuStack", function () {
+    const stack = simpleGuStackForTesting({ env: { region: "eu-west-1" } });
+
+    const createApp = (app: string) =>
+      new GuLoadBalancedAppExperimental(stack, {
+        applicationPort: 9000,
+        app,
+        access: { scope: AccessScope.PUBLIC },
+        monitoringConfiguration: { noMonitoring: true },
+        ecsProps: {
+          imageIdentifier: "sha256:abc123",
+          repositoryName: `guardian/test/${app}`,
+          cpu: 512,
+          memoryLimitMiB: 1024,
+          scaling: { minimumTasks: 1, maximumTasks: 2 },
+          managedInstancesCapacityProviders: {
+            activeProvider: { versionName: "v1" },
+          },
+        },
+      });
+
+    createApp("first-app");
+    createApp("second-app");
+
+    const template = Template.fromStack(stack);
+    template.resourceCountIs("AWS::ECS::Service", 2);
+    template.resourceCountIs("AWS::ElasticLoadBalancingV2::LoadBalancer", 2);
+    template.resourceCountIs("AWS::ECS::TaskDefinition", 2);
   });
 });
 

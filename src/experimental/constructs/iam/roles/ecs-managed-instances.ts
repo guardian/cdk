@@ -24,7 +24,7 @@ export class GuECSManagedInstanceRoleExperimental extends GuRole {
     // Allows the EC2 instance to pull images from the registry
     const ecsRegistryPullPolicy = ManagedPolicy.fromManagedPolicyArn(
       scope,
-      "ECSRegistryPullPolicy",
+      `${id}RegistryPullPolicy`,
       "arn:aws:iam::aws:policy/AmazonEC2ContainerRegistryReadOnly",
     );
 
@@ -36,7 +36,7 @@ export class GuECSManagedInstanceRoleExperimental extends GuRole {
     // Allows the EC2 instance to register with the cluster and ECS
     this.ecsInstanceRolePolicy = new GuECSInstanceRolePolicyForManagedInstancesExperimental(
       scope,
-      "ECSInstanceRolePolicy",
+      `${id}InstanceRolePolicy`,
       {
         cluster: props.cluster,
       },
