@@ -1,5 +1,11 @@
 # @guardian/cdk
 
+## 67.3.5
+
+### Patch Changes
+
+- a3de99e: Restrict S3 config in `GuLoadBalancedAppExperimental` to direct read from the apps config prefix only.
+
 ## 67.3.4
 
 ### Patch Changes
