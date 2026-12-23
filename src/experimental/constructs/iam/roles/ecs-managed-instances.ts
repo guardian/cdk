@@ -1,20 +1,16 @@
 import type { ICluster } from "aws-cdk-lib/aws-ecs";
 import { ManagedPolicy, ServicePrincipal } from "aws-cdk-lib/aws-iam";
-import type { GuStack } from "../../../../constructs/core";
+import type { AppIdentity, GuStack } from "../../../../constructs/core";
+import { AppIdentity as AppIdentityHelper } from "../../../../constructs/core";
 import { GuRole } from "../../../../constructs/iam";
+import { GuAppAwareConstruct } from "../../../../utils/mixin/app-aware-construct";
 import { GuECSInstanceRolePolicyForManagedInstancesExperimental } from "../../policies/ecs-managed-instances-role-policy";
 
-export interface GuECSManagedInstanceRoleExperimentalProps {
+export interface GuECSManagedInstanceRoleExperimentalProps extends AppIdentity {
   /**
    * ECS cluster that this role will be used with
    */
   cluster: ICluster;
-  /**
-   * Prefix for the attached managed policy construct IDs.
-   *
-   * Defaults to `"ECS"` to preserve existing CloudFormation logical IDs.
-   */
-  policyIdPrefix?: string;
 }
 
 /**
@@ -23,20 +19,19 @@ export interface GuECSManagedInstanceRoleExperimentalProps {
  *
  * Scoped to a ECS cluster.
  */
-export class GuECSManagedInstanceRoleExperimental extends GuRole {
+export class GuECSManagedInstanceRoleExperimental extends GuAppAwareConstruct(GuRole) {
   ecsInstanceRolePolicy: GuECSInstanceRolePolicyForManagedInstancesExperimental;
 
   constructor(scope: GuStack, id: string, props: GuECSManagedInstanceRoleExperimentalProps) {
-    const policyIdPrefix = props.policyIdPrefix ?? "ECS";
-
     // Allows the EC2 instance to pull images from the registry
     const ecsRegistryPullPolicy = ManagedPolicy.fromManagedPolicyArn(
       scope,
-      `${policyIdPrefix}RegistryPullPolicy`,
+      AppIdentityHelper.addAppToStringEnd(props, "ECSRegistryPullPolicy"),
       "arn:aws:iam::aws:policy/AmazonEC2ContainerRegistryReadOnly",
     );
 
     super(scope, id, {
+      ...props,
       assumedBy: new ServicePrincipal("ec2.amazonaws.com"),
       managedPolicies: [ecsRegistryPullPolicy],
     });
@@ -44,7 +39,7 @@ export class GuECSManagedInstanceRoleExperimental extends GuRole {
     // Allows the EC2 instance to register with the cluster and ECS
     this.ecsInstanceRolePolicy = new GuECSInstanceRolePolicyForManagedInstancesExperimental(
       scope,
-      `${policyIdPrefix}InstanceRolePolicy`,
+      AppIdentityHelper.addAppToStringEnd(props, "ECSInstanceRolePolicy"),
       {
         cluster: props.cluster,
       },

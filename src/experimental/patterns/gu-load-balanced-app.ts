@@ -617,7 +617,7 @@ export class GuLoadBalancedAppExperimental extends Construct {
       additionalApplicationSecurityGroups = [],
       additionalPolicies = [],
     } = props;
-    const scopedId = (id: string) => (constructIdScope === "app" ? AppIdentity.addAppToStringStart(props, id) : id);
+    const scopedId = (id: string) => (constructIdScope === "app" ? AppIdentity.addAppToStringEnd(props, id) : id);
     const privateSubnets =
       props.privateSubnets ??
       (ecsProps?.s3Config
@@ -807,7 +807,8 @@ export class GuLoadBalancedAppExperimental extends Construct {
         containerInsightsV2: ContainerInsights.ENHANCED,
       });
 
-      const image = new GuRepository(scope, scopedId("Repo"), {
+      const image = new GuRepository(scope, "Repo", {
+        app,
         name: ecrRepoName,
       }).getImage(imageIdentifier);
 
@@ -871,9 +872,9 @@ export class GuLoadBalancedAppExperimental extends Construct {
       // `iam:PassRole` to EC2 instances.
       //
       // To read more {@link https://docs.aws.amazon.com/AmazonECS/latest/developerguide/managed-instances-instance-profile.html}
-      const ecsInstanceRole = new GuECSManagedInstanceRoleExperimental(scope, scopedId("ECSManagedInstancesRole"), {
+      const ecsInstanceRole = new GuECSManagedInstanceRoleExperimental(scope, "ECSManagedInstancesRole", {
+        app,
         cluster: cluster,
-        policyIdPrefix: constructIdScope === "app" ? scopedId("ECS") : undefined,
       });
 
       const instanceProfile = new InstanceProfile(scope, scopedId("ECSInstanceProfile"), {

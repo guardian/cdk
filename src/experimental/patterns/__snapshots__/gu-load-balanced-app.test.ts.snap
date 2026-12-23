@@ -2782,7 +2782,7 @@ exports[`the GuLoadBalancedAppExperimental pattern should support new ECS and hy
                   "Effect": "Allow",
                   "Resource": {
                     "Fn::GetAtt": [
-                      "ECSManagedInstancesRole1E652558",
+                      "ECSManagedInstancesRoleTestguA8DA4CC8",
                       "Arn",
                     ],
                   },
@@ -2816,19 +2816,19 @@ exports[`the GuLoadBalancedAppExperimental pattern should support new ECS and hy
     },
     "ECSInstanceProfileBA4A4DA9": {
       "DependsOn": [
-        "ECSInstanceRolePolicyD0240271",
-        "ECSManagedInstancesRole1E652558",
+        "ECSInstanceRolePolicyTestgu6C1D4811",
+        "ECSManagedInstancesRoleTestguA8DA4CC8",
       ],
       "Properties": {
         "Roles": [
           {
-            "Ref": "ECSManagedInstancesRole1E652558",
+            "Ref": "ECSManagedInstancesRoleTestguA8DA4CC8",
           },
         ],
       },
       "Type": "AWS::IAM::InstanceProfile",
     },
-    "ECSInstanceRolePolicyD0240271": {
+    "ECSInstanceRolePolicyTestgu6C1D4811": {
       "Properties": {
         "PolicyDocument": {
           "Statement": [
@@ -2879,16 +2879,16 @@ exports[`the GuLoadBalancedAppExperimental pattern should support new ECS and hy
           ],
           "Version": "2012-10-17",
         },
-        "PolicyName": "ECSInstanceRolePolicyD0240271",
+        "PolicyName": "ECSInstanceRolePolicyTestgu6C1D4811",
         "Roles": [
           {
-            "Ref": "ECSManagedInstancesRole1E652558",
+            "Ref": "ECSManagedInstancesRoleTestguA8DA4CC8",
           },
         ],
       },
       "Type": "AWS::IAM::Policy",
     },
-    "ECSManagedInstancesRole1E652558": {
+    "ECSManagedInstancesRoleTestguA8DA4CC8": {
       "Properties": {
         "AssumeRolePolicyDocument": {
           "Statement": [
@@ -2906,6 +2906,10 @@ exports[`the GuLoadBalancedAppExperimental pattern should support new ECS and hy
           "arn:aws:iam::aws:policy/AmazonEC2ContainerRegistryReadOnly",
         ],
         "Tags": [
+          {
+            "Key": "App",
+            "Value": "test-gu",
+          },
           {
             "Key": "gu:cdk:version",
             "Value": "TEST",
