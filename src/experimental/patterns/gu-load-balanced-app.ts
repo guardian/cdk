@@ -1177,7 +1177,7 @@ export class GuLoadBalancedAppExperimental extends Construct {
         // Referencing the role ARN alone does not wait for its separately provisioned policy.
         fileSystem.node.addDependency(role);
 
-        const mountTargetSecurityGroup = new GuSecurityGroup(scope, scopedId("S3FilesMountTargetSecurityGroup"), {
+        const mountTargetSecurityGroup = new GuSecurityGroup(scope, "S3FilesMountTargetSecurityGroup", {
           app: `${app}-s3files`,
           vpc,
           allowAllOutbound: false,
@@ -1301,7 +1301,7 @@ export class GuLoadBalancedAppExperimental extends Construct {
           })
         : undefined;
 
-    const loadBalancer = new GuApplicationLoadBalancer(scope, scopedId("LoadBalancer"), {
+    const loadBalancer = new GuApplicationLoadBalancer(scope, "LoadBalancer", {
       app,
       vpc,
       // Setting internetFacing to true does not necessarily allow public access to the load balancer itself. That is handled by the listener's `open` prop.
@@ -1315,7 +1315,7 @@ export class GuLoadBalancedAppExperimental extends Construct {
 
     const defaultAction: ListenerAction = configureListenerActions(targetGroups, targetGroupWeights);
 
-    const listener = new GuHttpsApplicationListener(scope, scopedId("Listener"), {
+    const listener = new GuHttpsApplicationListener(scope, "Listener", {
       app,
       loadBalancer,
       certificate,
@@ -1330,7 +1330,7 @@ export class GuLoadBalancedAppExperimental extends Construct {
     // Since AWS won't create a security group automatically when open=false, we need to add our own
     if (access.scope !== AccessScope.PUBLIC) {
       loadBalancer.addSecurityGroup(
-        new GuSecurityGroup(scope, scopedId(`${access.scope}IngressSecurityGroup`), {
+        new GuSecurityGroup(scope, `${access.scope}IngressSecurityGroup`, {
           app,
           vpc,
           description: "Allow restricted ingress from CIDR ranges",
