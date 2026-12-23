@@ -242,6 +242,14 @@ export function getDefaultS3ConfigMount(scope: GuStack, props: AppIdentity): GuS
 
 export interface GuLoadBalancedAppExperimentalProps extends AppIdentity {
   /**
+   * Whether stack-attached construct IDs are scoped to the `stack` or the `app`.
+   *
+   * Use `"stack"` for existing deployments to avoid recreating resources due to changed
+   * CloudFormation logical IDs. Use `"app"` for new deployments or when placing multiple
+   * `GuLoadBalancedAppExperimental` instances within the same stack.
+   */
+  constructIdScope: "stack" | "app";
+  /**
    * Network access restrictions for your load balancer.
    *
    * Note, this merely provides defence in depth; you should NOT rely on network access restrictions alone for
@@ -597,6 +605,7 @@ export class GuLoadBalancedAppExperimental extends Construct {
       app,
       applicationPort,
       certificateProps,
+      constructIdScope,
       monitoringConfiguration,
       vpc = GuVpc.fromIdParameter(scope, AppIdentity.addAppToStringEnd({ app }, "VPC")),
       publicSubnets = GuVpc.subnetsFromParameter(scope, { type: SubnetType.PUBLIC, app }),
@@ -608,7 +617,7 @@ export class GuLoadBalancedAppExperimental extends Construct {
       additionalApplicationSecurityGroups = [],
       additionalPolicies = [],
     } = props;
-    const scopedId = (id: string) => AppIdentity.addAppToStringStart(props, id);
+    const scopedId = (id: string) => (constructIdScope === "app" ? AppIdentity.addAppToStringStart(props, id) : id);
     const privateSubnets =
       props.privateSubnets ??
       (ecsProps?.s3Config
@@ -864,6 +873,7 @@ export class GuLoadBalancedAppExperimental extends Construct {
       // To read more {@link https://docs.aws.amazon.com/AmazonECS/latest/developerguide/managed-instances-instance-profile.html}
       const ecsInstanceRole = new GuECSManagedInstanceRoleExperimental(scope, scopedId("ECSManagedInstancesRole"), {
         cluster: cluster,
+        policyIdPrefix: constructIdScope === "app" ? scopedId("ECS") : undefined,
       });
 
       const instanceProfile = new InstanceProfile(scope, scopedId("ECSInstanceProfile"), {
@@ -928,7 +938,9 @@ export class GuLoadBalancedAppExperimental extends Construct {
       if (ecsProps.managedInstancesCapacityProviders.retainedProvider) {
         const retainedCapacityProvider = new ManagedInstancesCapacityProvider(
           scope,
-          scopedId(`${managedInstancesCapacityProviders.retainedProvider?.versionName}ManagedInstancesCapacityProvider`),
+          scopedId(
+            `${managedInstancesCapacityProviders.retainedProvider?.versionName}ManagedInstancesCapacityProvider`,
+          ),
           {
             subnets: privateSubnets,
             securityGroups: [httpsEgressSecurityGroup],
@@ -954,7 +966,7 @@ export class GuLoadBalancedAppExperimental extends Construct {
         scope,
         cpu,
         memoryLimitMiB,
-        scopedId("EcsTaskDefinition")
+        scopedId("EcsTaskDefinition"),
       );
 
       const appContainer = taskDefinition.addContainer(app, {
@@ -1515,7 +1527,7 @@ export class GuLoadBalancedAppExperimental extends Construct {
     scope: Construct,
     cpu: number,
     memoryLimitMiB: number,
-    id: string
+    id: string,
   ): TaskDefinition {
     // TODO: If you specify too high minimum memory/cpu then the cloud formation deployment will fail.
     // Can we add some validation to ensure the task size can resolve to at least 1 instance? Helps surface issues earlier.

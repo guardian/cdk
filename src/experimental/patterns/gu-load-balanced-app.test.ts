@@ -40,6 +40,7 @@ describe("the GuLoadBalancedAppExperimental pattern should support new ECS and h
   it("should produce a functional ECS app with minimal arguments", function () {
     const stack = simpleGuStackForTesting({ env: { region: "eu-west-1" } });
     new GuLoadBalancedAppExperimental(stack, {
+      constructIdScope: "stack",
       monitoringConfiguration: { noMonitoring: true },
       applicationPort: 3000,
       access: { scope: AccessScope.PUBLIC },
@@ -65,6 +66,7 @@ describe("the GuLoadBalancedAppExperimental pattern should support new ECS and h
   it("should create S3 Files resources and mount them in the ECS task definition", function () {
     const stack = simpleGuStackForTesting({ app: "test-gu", env: { region: "eu-west-1" } });
     new GuLoadBalancedAppExperimental(stack, {
+      constructIdScope: "stack",
       monitoringConfiguration: { noMonitoring: true },
       applicationPort: 3000,
       access: { scope: AccessScope.PUBLIC },
@@ -97,11 +99,11 @@ describe("the GuLoadBalancedAppExperimental pattern should support new ECS and h
       },
       Prefix: "test-stack/TEST/test-gu/conf/",
       RoleArn: {
-        "Fn::GetAtt": [Match.stringLikeRegexp("S3FilesRole"), "Arn"],
+        "Fn::GetAtt": [Match.stringLikeRegexp("^S3FilesRole"), "Arn"],
       },
     });
     template.hasResource("AWS::S3Files::FileSystem", {
-      DependsOn: Match.arrayWith([Match.stringLikeRegexp("S3FilesRoleDefaultPolicy")]),
+      DependsOn: Match.arrayWith([Match.stringLikeRegexp("^S3FilesRoleDefaultPolicy")]),
     });
     const bucketArn = {
       "Fn::Join": ["", ["arn:", { Ref: "AWS::Partition" }, ":s3:::", { Ref: "DistributionBucketName" }]],
@@ -110,7 +112,7 @@ describe("the GuLoadBalancedAppExperimental pattern should support new ECS and h
       "Fn::Join": ["", ["arn:", { Ref: "AWS::Partition" }, ":s3:::", { Ref: "DistributionBucketName" }, "/*"]],
     };
     template.hasResourceProperties("AWS::IAM::Policy", {
-      Roles: [{ Ref: Match.stringLikeRegexp("S3FilesRole") }],
+      Roles: [{ Ref: Match.stringLikeRegexp("^S3FilesRole") }],
       PolicyDocument: {
         Statement: Match.arrayWith([
           Match.objectLike({
@@ -150,7 +152,7 @@ describe("the GuLoadBalancedAppExperimental pattern should support new ECS and h
       ],
     };
     template.hasResourceProperties("AWS::IAM::Policy", {
-      Roles: [{ Ref: Match.stringLikeRegexp("EcsTaskDefinitionTaskRole") }],
+      Roles: [{ Ref: Match.stringLikeRegexp("^EcsTaskDefinitionTaskRole") }],
       PolicyDocument: {
         Statement: Match.arrayWith([
           Match.objectLike({
@@ -175,11 +177,11 @@ describe("the GuLoadBalancedAppExperimental pattern should support new ECS and h
     template.resourceCountIs("AWS::S3Files::MountTarget", 3);
     template.hasResourceProperties("AWS::S3Files::MountTarget", {
       FileSystemId: {
-        "Fn::GetAtt": [Match.stringLikeRegexp("S3FilesFileSystem"), "FileSystemId"],
+        "Fn::GetAtt": [Match.stringLikeRegexp("^S3FilesFileSystem"), "FileSystemId"],
       },
       SecurityGroups: [
         {
-          "Fn::GetAtt": [Match.stringLikeRegexp("S3FilesMountTargetSecurityGroup"), "GroupId"],
+          "Fn::GetAtt": [Match.stringLikeRegexp("^S3FilesMountTargetSecurityGroup"), "GroupId"],
         },
       ],
     });
@@ -198,7 +200,7 @@ describe("the GuLoadBalancedAppExperimental pattern should support new ECS and h
     });
     template.hasResourceProperties("AWS::EC2::SecurityGroupEgress", {
       DestinationSecurityGroupId: {
-        "Fn::GetAtt": [Match.stringLikeRegexp("S3FilesMountTargetSecurityGroup"), "GroupId"],
+        "Fn::GetAtt": [Match.stringLikeRegexp("^S3FilesMountTargetSecurityGroup"), "GroupId"],
       },
       FromPort: 2049,
       IpProtocol: "tcp",
@@ -206,7 +208,7 @@ describe("the GuLoadBalancedAppExperimental pattern should support new ECS and h
     });
 
     template.hasResource("AWS::ECS::Service", {
-      DependsOn: Match.arrayWith([Match.stringLikeRegexp("S3FilesMountTarget")]),
+      DependsOn: Match.arrayWith([Match.stringLikeRegexp("^S3FilesMountTarget")]),
     });
 
     template.hasResourceProperties("AWS::ECS::TaskDefinition", {
@@ -215,7 +217,7 @@ describe("the GuLoadBalancedAppExperimental pattern should support new ECS and h
           Name: "s3files-volume",
           S3FilesVolumeConfiguration: {
             FileSystemArn: {
-              "Fn::GetAtt": [Match.stringLikeRegexp("S3FilesFileSystem"), "FileSystemArn"],
+              "Fn::GetAtt": [Match.stringLikeRegexp("^S3FilesFileSystem"), "FileSystemArn"],
             },
             RootDirectory: "/",
           },
@@ -238,6 +240,7 @@ describe("the GuLoadBalancedAppExperimental pattern should support new ECS and h
   it("should allow overriding S3 Files source bucket and path", function () {
     const stack = simpleGuStackForTesting({ app: "test-gu", env: { region: "eu-west-1" } });
     new GuLoadBalancedAppExperimental(stack, {
+      constructIdScope: "stack",
       monitoringConfiguration: { noMonitoring: true },
       applicationPort: 3000,
       access: { scope: AccessScope.PUBLIC },
@@ -287,6 +290,7 @@ describe("the GuLoadBalancedAppExperimental pattern should support new ECS and h
   it("should include volumes added to the exposed volumes array after construction", function () {
     const stack = simpleGuStackForTesting({ app: "test-gu", env: { region: "eu-west-1" } });
     const app = new GuLoadBalancedAppExperimental(stack, {
+      constructIdScope: "stack",
       monitoringConfiguration: { noMonitoring: true },
       applicationPort: 3000,
       access: { scope: AccessScope.PUBLIC },
@@ -315,6 +319,7 @@ describe("the GuLoadBalancedAppExperimental pattern should support new ECS and h
   it("should only define the logging volume by default", function () {
     const stack = simpleGuStackForTesting({ app: "test-gu", env: { region: "eu-west-1" } });
     new GuLoadBalancedAppExperimental(stack, {
+      constructIdScope: "stack",
       monitoringConfiguration: { noMonitoring: true },
       applicationPort: 3000,
       access: { scope: AccessScope.PUBLIC },
@@ -340,6 +345,7 @@ describe("the GuLoadBalancedAppExperimental pattern should support new ECS and h
   it("should run the stock Fluent Bit image as the log router with Guardian config supplied inline", function () {
     const stack = simpleGuStackForTesting({ app: "test-gu", env: { region: "eu-west-1" } });
     new GuLoadBalancedAppExperimental(stack, {
+      constructIdScope: "stack",
       monitoringConfiguration: { noMonitoring: true },
       applicationPort: 3000,
       access: { scope: AccessScope.PUBLIC },
@@ -409,6 +415,7 @@ describe("the GuLoadBalancedAppExperimental pattern should support new ECS and h
   it("should apply standard tags to all taggable resources", function () {
     const stack = simpleGuStackForTesting({ env: { region: "eu-west-1" } });
     new GuLoadBalancedAppExperimental(stack, {
+      constructIdScope: "stack",
       monitoringConfiguration: { noMonitoring: true },
       applicationPort: 3000,
       access: { scope: AccessScope.PUBLIC },
@@ -443,6 +450,7 @@ describe("the GuLoadBalancedAppExperimental pattern should support new ECS and h
   it("should be capable of splitting traffic between EC2 and ECS target groups", function () {
     const stack = simpleGuStackForTesting({ env: { region: "eu-west-1" } });
     const { targetGroups } = new GuLoadBalancedAppExperimental(stack, {
+      constructIdScope: "stack",
       monitoringConfiguration: { noMonitoring: true },
       applicationPort: 3000,
       access: { scope: AccessScope.PUBLIC },
@@ -501,6 +509,7 @@ describe("the GuLoadBalancedAppExperimental pattern should support new ECS and h
     );
 
     new GuLoadBalancedAppExperimental(stack, {
+      constructIdScope: "stack",
       monitoringConfiguration: { noMonitoring: true },
       applicationPort: 3000,
       access: { scope: AccessScope.PUBLIC },
@@ -552,6 +561,7 @@ describe("the GuLoadBalancedAppExperimental pattern should support new ECS and h
   it("should create listener rules to deterministically route requests to EC2 or ECS during migration", function () {
     const stack = simpleGuStackForTesting({ env: { region: "eu-west-1" } });
     const { targetGroups } = new GuLoadBalancedAppExperimental(stack, {
+      constructIdScope: "stack",
       monitoringConfiguration: { noMonitoring: true },
       applicationPort: 3000,
       access: { scope: AccessScope.PUBLIC },
@@ -626,6 +636,7 @@ describe("the GuLoadBalancedAppExperimental pattern should support new ECS and h
   it("should keep weighted forwarding as the default action", function () {
     const stack = simpleGuStackForTesting({ env: { region: "eu-west-1" } });
     const { targetGroups } = new GuLoadBalancedAppExperimental(stack, {
+      constructIdScope: "stack",
       monitoringConfiguration: { noMonitoring: true },
       applicationPort: 3000,
       access: { scope: AccessScope.PUBLIC },
@@ -681,6 +692,7 @@ describe("the GuLoadBalancedAppExperimental pattern should support new ECS and h
     const stack = simpleGuStackForTesting({ env: { region: "eu-west-1" } });
     const domain = "domain-name-for-your-application.example";
     new GuLoadBalancedAppExperimental(stack, {
+      constructIdScope: "stack",
       monitoringConfiguration: { noMonitoring: true },
       applicationPort: 3000,
       access: { scope: AccessScope.PUBLIC },
@@ -724,6 +736,7 @@ describe("the GuLoadBalancedAppExperimental pattern should support new ECS and h
     expect(
       () =>
         new GuLoadBalancedAppExperimental(stack, {
+          constructIdScope: "stack",
           monitoringConfiguration: { noMonitoring: true },
           applicationPort: 3000,
           access: { scope: AccessScope.PUBLIC },
@@ -759,6 +772,7 @@ describe("the GuLoadBalancedAppExperimental pattern should support new ECS and h
     expect(
       () =>
         new GuLoadBalancedAppExperimental(stack, {
+          constructIdScope: "stack",
           monitoringConfiguration: { noMonitoring: true },
           applicationPort: 3000,
           access: { scope: AccessScope.PUBLIC },
@@ -798,6 +812,7 @@ describe("the GuLoadBalancedAppExperimental pattern should support new ECS and h
     expect(
       () =>
         new GuLoadBalancedAppExperimental(stack, {
+          constructIdScope: "stack",
           monitoringConfiguration: { noMonitoring: true },
           applicationPort: 3000,
           access: { scope: AccessScope.PUBLIC },
@@ -834,6 +849,7 @@ describe("the GuLoadBalancedAppExperimental pattern should support new ECS and h
     expect(
       () =>
         new GuLoadBalancedAppExperimental(stack, {
+          constructIdScope: "stack",
           monitoringConfiguration: { noMonitoring: true },
           applicationPort: 3000,
           access: { scope: AccessScope.PUBLIC },
@@ -873,6 +889,7 @@ describe("the GuLoadBalancedAppExperimental pattern should support new ECS and h
     expect(
       () =>
         new GuLoadBalancedAppExperimental(stack, {
+          constructIdScope: "stack",
           monitoringConfiguration: { noMonitoring: true },
           applicationPort: 3000,
           access: { scope: AccessScope.PUBLIC },
@@ -887,6 +904,7 @@ describe("the GuLoadBalancedAppExperimental pattern should support new ECS and h
   it("should use the ECR repo name from ecsProps if the user sets this explicitly", function () {
     const stack = simpleGuStackForTesting({ env: { region: "eu-west-1" } });
     new GuLoadBalancedAppExperimental(stack, {
+      constructIdScope: "stack",
       monitoringConfiguration: { noMonitoring: true },
       applicationPort: 3000,
       access: { scope: AccessScope.PUBLIC },
@@ -925,6 +943,7 @@ describe("the GuLoadBalancedAppExperimental pattern should support new ECS and h
     expect(
       () =>
         new GuLoadBalancedAppExperimental(stack, {
+          constructIdScope: "stack",
           monitoringConfiguration: { noMonitoring: true },
           applicationPort: 3000,
           access: { scope: AccessScope.PUBLIC },
@@ -952,6 +971,7 @@ describe("the GuLoadBalancedAppExperimental pattern should support new ECS and h
   it("allows a custom healthcheck to be used for the ECS target group", function () {
     const stack = simpleGuStackForTesting({ env: { region: "eu-west-1" } });
     new GuLoadBalancedAppExperimental(stack, {
+      constructIdScope: "stack",
       applicationPort: 3000,
       app: "test-gu-ec2-app",
       access: { scope: AccessScope.PUBLIC },
@@ -983,6 +1003,7 @@ describe("the GuLoadBalancedAppExperimental pattern should support new ECS and h
   it("applies the custom healthcheck settings to both target groups when operating in hybrid mode", function () {
     const stack = simpleGuStackForTesting({ env: { region: "eu-west-1" } });
     new GuLoadBalancedAppExperimental(stack, {
+      constructIdScope: "stack",
       applicationPort: 3000,
       app: "test-gu-ec2-app",
       access: { scope: AccessScope.PUBLIC },
@@ -1030,6 +1051,7 @@ describe("the GuLoadBalancedAppExperimental pattern should support new ECS and h
   it("should scale on CPU utilisation using aws target tracking", function () {
     const stack = simpleGuStackForTesting({ env: { region: "eu-west-1" } });
     new GuLoadBalancedAppExperimental(stack, {
+      constructIdScope: "stack",
       applicationPort: 3000,
       app: "test-gu-ec2-app",
       access: { scope: AccessScope.PUBLIC },
@@ -1085,6 +1107,7 @@ describe("the GuLoadBalancedAppExperimental pattern should support new ECS and h
   it("should support swapping to a new capacity provider whilst retaining the old one", function () {
     const stack = simpleGuStackForTesting({ env: { region: "eu-west-1" } });
     new GuLoadBalancedAppExperimental(stack, {
+      constructIdScope: "stack",
       monitoringConfiguration: { noMonitoring: true },
       applicationPort: 3000,
       access: { scope: AccessScope.PUBLIC },
@@ -1125,7 +1148,7 @@ describe("the GuLoadBalancedAppExperimental pattern should support new ECS and h
       CapacityProviderStrategy: [
         {
           CapacityProvider: {
-            Ref: "Testguv2ManagedInstancesCapacityProvider52523065",
+            Ref: "v2ManagedInstancesCapacityProviderAED12C0B",
           },
           Weight: 1,
         },
@@ -1138,6 +1161,7 @@ describe("the GuLoadBalancedAppExperimental pattern should support all existing 
   it("should produce a functional EC2 app with minimal arguments", function () {
     const stack = simpleGuStackForTesting({ env: { region: "eu-west-1" } });
     new GuLoadBalancedAppExperimental(stack, {
+      constructIdScope: "stack",
       applicationPort: 3000,
       app: "test-gu",
       access: { scope: AccessScope.PUBLIC },
@@ -1160,6 +1184,7 @@ describe("the GuLoadBalancedAppExperimental pattern should support all existing 
   it("can produce a restricted EC2 app locked to specific CIDR ranges", function () {
     const stack = simpleGuStackForTesting({ env: { region: "eu-west-1" } });
     new GuLoadBalancedAppExperimental(stack, {
+      constructIdScope: "stack",
       applicationPort: 3000,
       app: "test-gu-ec2-app",
       access: { scope: AccessScope.RESTRICTED, cidrRanges: [Peer.ipv4("1.2.3.4/5")] },
@@ -1182,6 +1207,7 @@ describe("the GuLoadBalancedAppExperimental pattern should support all existing 
   it("can produce an EC2 app with an internal load balancer (located in private subnets)", function () {
     const stack = simpleGuStackForTesting({ env: { region: "eu-west-1" } });
     new GuLoadBalancedAppExperimental(stack, {
+      constructIdScope: "stack",
       applicationPort: 3000,
       app: "test-gu-ec2-app",
       access: { scope: AccessScope.INTERNAL, cidrRanges: [Peer.ipv4("10.0.0.0/8")] },
@@ -1210,6 +1236,7 @@ describe("the GuLoadBalancedAppExperimental pattern should support all existing 
     const stack = simpleGuStackForTesting({ env: { region: "eu-west-1" } });
     const app = "test-gu-ec2-app";
     new GuLoadBalancedAppExperimental(stack, {
+      constructIdScope: "stack",
       applicationPort: 3000,
       app,
       access: { scope: AccessScope.PUBLIC },
@@ -1278,6 +1305,7 @@ describe("the GuLoadBalancedAppExperimental pattern should support all existing 
     const stack = simpleGuStackForTesting({ env: { region: "eu-west-1" } });
     const app = "test-gu-ec2-app";
     new GuLoadBalancedAppExperimental(stack, {
+      constructIdScope: "stack",
       applicationPort: 3000,
       app,
       access: { scope: AccessScope.PUBLIC },
@@ -1309,6 +1337,7 @@ describe("the GuLoadBalancedAppExperimental pattern should support all existing 
     const stack = simpleGuStackForTesting({ env: { region: "eu-west-1" } });
     const app = "test-gu-ec2-app";
     new GuLoadBalancedAppExperimental(stack, {
+      constructIdScope: "stack",
       applicationPort: 3000,
       app,
       access: { scope: AccessScope.PUBLIC },
@@ -1340,6 +1369,7 @@ describe("the GuLoadBalancedAppExperimental pattern should support all existing 
     const stack = simpleGuStackForTesting({ env: { region: "eu-west-1" } });
     const app = "test-gu-ec2-app";
     new GuLoadBalancedAppExperimental(stack, {
+      constructIdScope: "stack",
       applicationPort: 3000,
       app,
       access: { scope: AccessScope.PUBLIC },
@@ -1368,6 +1398,7 @@ describe("the GuLoadBalancedAppExperimental pattern should support all existing 
     const stack = simpleGuStackForTesting({ env: { region: "eu-west-1" } });
     const app = "test-gu-ec2-app";
     new GuLoadBalancedAppExperimental(stack, {
+      constructIdScope: "stack",
       applicationPort: 3000,
       app,
       access: { scope: AccessScope.PUBLIC },
@@ -1395,6 +1426,7 @@ describe("the GuLoadBalancedAppExperimental pattern should support all existing 
     const stack = simpleGuStackForTesting({ env: { region: "eu-west-1" } });
     const app = "test-gu-ec2-app";
     new GuLoadBalancedAppExperimental(stack, {
+      constructIdScope: "stack",
       applicationPort: 3000,
       app: app,
       access: { scope: AccessScope.RESTRICTED, cidrRanges: [Peer.ipv4("192.168.1.1/32"), Peer.ipv4("8.8.8.8/32")] },
@@ -1447,6 +1479,7 @@ describe("the GuLoadBalancedAppExperimental pattern should support all existing 
     const stack = simpleGuStackForTesting({ env: { region: "eu-west-1" } });
     const app = "test-gu-ec2-app";
     new GuLoadBalancedAppExperimental(stack, {
+      constructIdScope: "stack",
       applicationPort: 3000,
       app: app,
       access: { scope: AccessScope.PUBLIC },
@@ -1483,6 +1516,7 @@ describe("the GuLoadBalancedAppExperimental pattern should support all existing 
     expect(
       () =>
         new GuLoadBalancedAppExperimental(stack, {
+          constructIdScope: "stack",
           applicationPort: 3000,
           access: { scope: AccessScope.RESTRICTED, cidrRanges: [Peer.ipv4("0.0.0.0/0"), Peer.ipv4("1.2.3.4/32")] },
           app: app,
@@ -1510,6 +1544,7 @@ describe("the GuLoadBalancedAppExperimental pattern should support all existing 
     expect(
       () =>
         new GuLoadBalancedAppExperimental(stack, {
+          constructIdScope: "stack",
           applicationPort: 3000,
           access: { scope: AccessScope.INTERNAL, cidrRanges: [Peer.ipv4("93.1.2.3/12")] },
           app: app,
@@ -1535,6 +1570,7 @@ describe("the GuLoadBalancedAppExperimental pattern should support all existing 
     const stack = simpleGuStackForTesting({ env: { region: "eu-west-1" } });
     const app = "test-gu-ec2-app";
     new GuLoadBalancedAppExperimental(stack, {
+      constructIdScope: "stack",
       applicationPort: 3000,
       access: { scope: AccessScope.PUBLIC },
       app: app,
@@ -1628,6 +1664,7 @@ describe("the GuLoadBalancedAppExperimental pattern should support all existing 
     const stack = simpleGuStackForTesting({ env: { region: "eu-west-1" } });
     const app = "test-gu-ec2-app";
     const pattern = new GuLoadBalancedAppExperimental(stack, {
+      constructIdScope: "stack",
       applicationPort: 3000,
       app: app,
       access: { scope: AccessScope.RESTRICTED, cidrRanges: [] },
@@ -1657,6 +1694,7 @@ UserData from accessed construct`);
     const stack = simpleGuStackForTesting({ env: { region: "eu-west-1" } });
     const app = "test-gu-ec2-app";
     new GuLoadBalancedAppExperimental(stack, {
+      constructIdScope: "stack",
       applicationPort: 3000,
       app: app,
       access: { scope: AccessScope.PUBLIC },
@@ -1701,6 +1739,7 @@ UserData from accessed construct`);
     const stack = simpleGuStackForTesting({ env: { region: "eu-west-1" } });
     const app = "test-gu-ec2-app";
     const pattern = new GuLoadBalancedAppExperimental(stack, {
+      constructIdScope: "stack",
       applicationPort: 3000,
       app,
       access: { scope: AccessScope.PUBLIC },
@@ -1749,6 +1788,7 @@ UserData from accessed construct`);
   it("can handle multiple EC2 apps in a single stack", function () {
     const stack = simpleGuStackForTesting({ env: { region: "eu-west-1" } });
     new GuLoadBalancedAppExperimental(stack, {
+      constructIdScope: "stack",
       applicationPort: 3000,
       app: "NodeApp",
       access: { scope: AccessScope.PUBLIC },
@@ -1767,6 +1807,7 @@ UserData from accessed construct`);
     });
 
     new GuLoadBalancedAppExperimental(stack, {
+      constructIdScope: "stack",
       applicationPort: 9000,
       app: "PlayApp",
       access: { scope: AccessScope.PUBLIC },
@@ -1804,6 +1845,7 @@ UserData from accessed construct`);
       const stack = simpleGuStackForTesting({ env: { region: "eu-west-1" } });
       const app = "test-gu-ec2-app";
       new GuLoadBalancedAppExperimental(stack, {
+        constructIdScope: "stack",
         applicationPort: 3000,
         access: { scope: AccessScope.PUBLIC },
         app,
@@ -1838,6 +1880,7 @@ UserData from accessed construct`);
       const stack = simpleGuStackForTesting({ env: { region: "eu-west-1" } });
       const app = "test-gu-ec2-app";
       new GuLoadBalancedAppExperimental(stack, {
+        constructIdScope: "stack",
         applicationPort: 3000,
         access: { scope: AccessScope.PUBLIC },
         app,
@@ -1874,6 +1917,7 @@ UserData from accessed construct`);
       });
 
       new GuLoadBalancedAppExperimental(stack, {
+        constructIdScope: "stack",
         applicationPort: 3000,
         app: "test-gu-ec2-app-1",
         access: { scope: AccessScope.PUBLIC },
@@ -1893,6 +1937,7 @@ UserData from accessed construct`);
       });
 
       new GuLoadBalancedAppExperimental(stack, {
+        constructIdScope: "stack",
         applicationPort: 3000,
         app: "test-gu-ec2-app-2",
         access: { scope: AccessScope.PUBLIC },
@@ -1937,6 +1982,7 @@ UserData from accessed construct`);
     const stack = simpleGuStackForTesting({ env: { region: "eu-west-1" } });
     const app = "test-gu-ec2-app";
     new GuLoadBalancedAppExperimental(stack, {
+      constructIdScope: "stack",
       applicationPort: 3000,
       access: { scope: AccessScope.PUBLIC },
       app,
@@ -1969,6 +2015,7 @@ UserData from accessed construct`);
     const stack = simpleGuStackForTesting({ env: { region: "eu-west-1" } });
     const app = "test-gu-ec2-app";
     new GuLoadBalancedAppExperimental(stack, {
+      constructIdScope: "stack",
       applicationPort: 3000,
       access: { scope: AccessScope.PUBLIC },
       app,
@@ -2001,6 +2048,7 @@ UserData from accessed construct`);
     const stack = simpleGuStackForTesting({ env: { region: "eu-west-1" } });
     const app = "App";
     new GuLoadBalancedAppExperimental(stack, {
+      constructIdScope: "stack",
       applicationPort: 3000,
       access: { scope: AccessScope.PUBLIC },
       app,
@@ -2031,6 +2079,7 @@ UserData from accessed construct`);
     const domain = "domain-name-for-your-application.example";
 
     new GuLoadBalancedAppExperimental(stack, {
+      constructIdScope: "stack",
       applicationPort: 3000,
       access: { scope: AccessScope.PUBLIC },
       app,
@@ -2074,6 +2123,7 @@ UserData from accessed construct`);
     expect(
       () =>
         new GuLoadBalancedAppExperimental(stack, {
+          constructIdScope: "stack",
           applicationPort: 3000,
           access: { scope: AccessScope.PUBLIC },
           app,
@@ -2106,6 +2156,7 @@ UserData from accessed construct`);
     expect(
       () =>
         new GuLoadBalancedAppExperimental(stack, {
+          constructIdScope: "stack",
           applicationPort: 3000,
           access: { scope: AccessScope.PUBLIC },
           app,
@@ -2138,6 +2189,7 @@ UserData from accessed construct`);
     expect(
       () =>
         new GuLoadBalancedAppExperimental(stack, {
+          constructIdScope: "stack",
           applicationPort: 3000,
           access: { scope: AccessScope.PUBLIC },
           app,
@@ -2165,6 +2217,7 @@ UserData from accessed construct`);
   it("should provides a default healthcheck", function () {
     const stack = simpleGuStackForTesting({ env: { region: "eu-west-1" } });
     new GuLoadBalancedAppExperimental(stack, {
+      constructIdScope: "stack",
       applicationPort: 3000,
       app: "test-gu-ec2-app",
       access: { scope: AccessScope.PUBLIC },
@@ -2193,6 +2246,7 @@ UserData from accessed construct`);
   it("allows a custom healthcheck to be used for the EC2 target group", function () {
     const stack = simpleGuStackForTesting({ env: { region: "eu-west-1" } });
     new GuLoadBalancedAppExperimental(stack, {
+      constructIdScope: "stack",
       applicationPort: 3000,
       app: "test-gu-ec2-app",
       access: { scope: AccessScope.PUBLIC },
@@ -2225,6 +2279,7 @@ UserData from accessed construct`);
   it("can specify instance metadata hop limit", function () {
     const stack = simpleGuStackForTesting({ env: { region: "eu-west-1" } });
     new GuLoadBalancedAppExperimental(stack, {
+      constructIdScope: "stack",
       applicationPort: 3000,
       app: "test-gu-ec2-app",
       access: { scope: AccessScope.PUBLIC },
@@ -2255,6 +2310,7 @@ UserData from accessed construct`);
   it("uses the latest security policy", function () {
     const stack = simpleGuStackForTesting({ env: { region: "eu-west-1" } });
     new GuLoadBalancedAppExperimental(stack, {
+      constructIdScope: "stack",
       applicationPort: 3000,
       app: "test-gu-ec2-app",
       access: { scope: AccessScope.PUBLIC },
@@ -2282,6 +2338,7 @@ UserData from accessed construct`);
     const stack = simpleGuStackForTesting({ env: { region: "eu-west-1" } });
 
     new GuLoadBalancedAppExperimental(stack, {
+      constructIdScope: "stack",
       applicationPort: 3000,
       app: "test-gu-ec2-app",
       access: { scope: AccessScope.PUBLIC },
@@ -2313,6 +2370,7 @@ UserData from accessed construct`);
   it("set detailed monitoring on the ASG launch template when set", function () {
     const stack = simpleGuStackForTesting({ env: { region: "eu-west-1" } });
     new GuLoadBalancedAppExperimental(stack, {
+      constructIdScope: "stack",
       applicationPort: 3000,
       app: "test-gu-ec2-app",
       access: { scope: AccessScope.PUBLIC },
@@ -2343,6 +2401,7 @@ UserData from accessed construct`);
   it("set defaultInstanceWarmup on the ASG when set", function () {
     const stack = simpleGuStackForTesting({ env: { region: "eu-west-1" } });
     new GuLoadBalancedAppExperimental(stack, {
+      constructIdScope: "stack",
       applicationPort: 3000,
       app: "test-gu-ec2-app",
       access: { scope: AccessScope.PUBLIC },
@@ -2370,6 +2429,7 @@ UserData from accessed construct`);
   it("creates a WAF param when set", function () {
     const stack = simpleGuStackForTesting({ env: { region: "eu-west-1" } });
     new GuLoadBalancedAppExperimental(stack, {
+      constructIdScope: "stack",
       applicationPort: 3000,
       app: "test-gu-ec2-app",
       access: { scope: AccessScope.PUBLIC },
@@ -2392,7 +2452,7 @@ UserData from accessed construct`);
       Properties: {
         Name: `/infosec/waf/services/TEST/test-gu-ec2-app-alb-arn`,
         Description: `The ARN of the ALB for TEST-test-gu-ec2-app.`,
-        Value: { Ref: "Testguec2appLoadBalancerTestguec2app5DF95D48" },
+        Value: { Ref: "LoadBalancerTestguec2appC77A055C" },
         Tier: "Standard",
         DataType: "text",
       },
@@ -2402,6 +2462,7 @@ UserData from accessed construct`);
   it("creates a WAF param with a specific logical id when set and overridden", function () {
     const stack = simpleGuStackForTesting({ env: { region: "eu-west-1" } });
     const app = new GuLoadBalancedAppExperimental(stack, {
+      constructIdScope: "stack",
       applicationPort: 3000,
       app: "test-gu-ec2-app",
       access: { scope: AccessScope.PUBLIC },
@@ -2442,6 +2503,7 @@ describe("the GuLoadBalancedAppExperimental pattern should support experimental 
     const app = "test-gu";
     const buildIdentifier = "123";
     new GuLoadBalancedAppExperimental(stack, {
+      constructIdScope: "stack",
       applicationPort: 3000,
       app,
       access: { scope: AccessScope.PUBLIC },
@@ -2474,6 +2536,7 @@ describe("the GuLoadBalancedAppExperimental pattern should support experimental 
     expect(
       () =>
         new GuLoadBalancedAppExperimental(stack, {
+          constructIdScope: "stack",
           ...topLevelPropsForVersionedDeployment(),
           ec2Props: { updatePolicy: UpdatePolicy.replacingUpdate(), ...ec2PropsForVersionedDeployment(stack) },
         }),
@@ -2483,6 +2546,7 @@ describe("the GuLoadBalancedAppExperimental pattern should support experimental 
     const stack = simpleGuStackForTesting({ env: { region: "eu-west-1" } });
 
     new GuLoadBalancedAppExperimental(stack, {
+      constructIdScope: "stack",
       ...topLevelPropsForVersionedDeployment(),
       ec2Props: { ...ec2PropsForVersionedDeployment(stack), scaling: { minimumInstances: 5 } },
     });
@@ -2500,6 +2564,7 @@ describe("the GuLoadBalancedAppExperimental pattern should support experimental 
     const stack = simpleGuStackForTesting({ env: { region: "eu-west-1" } });
 
     new GuLoadBalancedAppExperimental(stack, {
+      constructIdScope: "stack",
       ...topLevelPropsForVersionedDeployment(),
       ec2Props: { ...ec2PropsForVersionedDeployment(stack), scaling: { minimumInstances: 5 } },
     });
@@ -2519,6 +2584,7 @@ describe("the GuLoadBalancedAppExperimental pattern should support experimental 
   it("should have a PauseTime higher than the ASG healthcheck grace period", () => {
     const stack = simpleGuStackForTesting({ env: { region: "eu-west-1" } });
     const { autoScalingGroup } = new GuLoadBalancedAppExperimental(stack, {
+      constructIdScope: "stack",
       ...topLevelPropsForVersionedDeployment(),
       ec2Props: { ...ec2PropsForVersionedDeployment(stack) },
     });
@@ -2556,6 +2622,7 @@ describe("the GuLoadBalancedAppExperimental pattern should support experimental 
     userData.addCommands(userDataCommand);
 
     const { autoScalingGroup } = new GuLoadBalancedAppExperimental(stack, {
+      constructIdScope: "stack",
       ...topLevelPropsForVersionedDeployment(),
       ec2Props: { ...ec2PropsForVersionedDeployment(stack), userData },
     });
@@ -2580,6 +2647,7 @@ describe("the GuLoadBalancedAppExperimental pattern should support experimental 
 
     const scalingApp = "my-scaling-app";
     const { autoScalingGroup } = new GuLoadBalancedAppExperimental(stack, {
+      constructIdScope: "stack",
       ...topLevelPropsForVersionedDeployment(scalingApp),
       ec2Props: { ...ec2PropsForVersionedDeployment(stack, scalingApp), scaling: { minimumInstances: 5 } },
     });
@@ -2589,6 +2657,7 @@ describe("the GuLoadBalancedAppExperimental pattern should support experimental 
 
     const staticApp = "my-static-app";
     new GuLoadBalancedAppExperimental(stack, {
+      constructIdScope: "stack",
       ...topLevelPropsForVersionedDeployment(staticApp),
       ec2Props: { ...ec2PropsForVersionedDeployment(stack, staticApp) },
     });
@@ -2633,6 +2702,7 @@ describe("the GuLoadBalancedAppExperimental pattern should support experimental 
 
     const scalingApp = "my-scaling-app";
     const { autoScalingGroup } = new GuLoadBalancedAppExperimental(stack, {
+      constructIdScope: "stack",
       ...topLevelPropsForVersionedDeployment(scalingApp),
       ec2Props: { ...ec2PropsForVersionedDeployment(stack, scalingApp), scaling: { minimumInstances: 5 } },
     });
@@ -2685,6 +2755,7 @@ describe("the GuLoadBalancedAppExperimental pattern should support experimental 
     });
 
     const { autoScalingGroup } = new GuLoadBalancedAppExperimental(stack, {
+      constructIdScope: "stack",
       ...topLevelPropsForVersionedDeployment(),
       ec2Props: { ...ec2PropsForVersionedDeployment(stack) },
     });
@@ -2716,6 +2787,7 @@ describe("the GuLoadBalancedAppExperimental pattern should support experimental 
     const stack = simpleGuStackForTesting({ env: { region: "eu-west-1" } });
     acknowledgeUnusedParameters(stack);
     const appA = new GuLoadBalancedAppExperimental(stack, {
+      constructIdScope: "stack",
       ...topLevelPropsForVersionedDeployment("app-a"),
       ec2Props: {
         ...ec2PropsForVersionedDeployment(stack, "app-a"),
@@ -2727,6 +2799,7 @@ describe("the GuLoadBalancedAppExperimental pattern should support experimental 
     });
 
     const appB = new GuLoadBalancedAppExperimental(stack, {
+      constructIdScope: "stack",
       ...topLevelPropsForVersionedDeployment("app-b"),
       ec2Props: {
         ...ec2PropsForVersionedDeployment(stack, "app-b"),
@@ -2766,6 +2839,7 @@ describe("the GuLoadBalancedAppExperimental pattern should support experimental 
         acknowledgeUnusedParameters(this);
 
         const ec2App = new GuLoadBalancedAppExperimental(this, {
+          constructIdScope: "stack",
           ...topLevelPropsForVersionedDeployment(),
           ec2Props: { ...ec2PropsForVersionedDeployment(this), scaling: props.scaling },
         });
@@ -2820,6 +2894,7 @@ describe("the GuLoadBalancedAppExperimental pattern should support experimental 
         acknowledgeUnusedParameters(this);
 
         const ec2App = new GuLoadBalancedAppExperimental(this, {
+          constructIdScope: "stack",
           ...topLevelPropsForVersionedDeployment(props.appName),
           ec2Props: { ...ec2PropsForVersionedDeployment(this, props.appName) },
         });
@@ -2861,6 +2936,7 @@ describe("the GuLoadBalancedAppExperimental pattern should support experimental 
   it("should add the correct target group attributes if slow start is enabled", () => {
     const stack = simpleGuStackForTesting({ env: { region: "eu-west-1" } });
     new GuLoadBalancedAppExperimental(stack, {
+      constructIdScope: "stack",
       ...topLevelPropsForVersionedDeployment(),
       ec2Props: {
         ...ec2PropsForVersionedDeployment(stack),
@@ -2882,6 +2958,7 @@ describe("the GuLoadBalancedAppExperimental pattern should support experimental 
   it("should update the pause time for the rolling update correctly", () => {
     const stack = simpleGuStackForTesting({ env: { region: "eu-west-1" } });
     new GuLoadBalancedAppExperimental(stack, {
+      constructIdScope: "stack",
       ...topLevelPropsForVersionedDeployment(),
       ec2Props: {
         ...ec2PropsForVersionedDeployment(stack),
@@ -2905,6 +2982,7 @@ describe("the GuLoadBalancedAppExperimental pattern should support experimental 
     userData.addCommands(userDataCommand);
 
     const { autoScalingGroup } = new GuLoadBalancedAppExperimental(stack, {
+      constructIdScope: "stack",
       ...topLevelPropsForVersionedDeployment(),
       ec2Props: {
         ...ec2PropsForVersionedDeployment(stack),
@@ -2931,6 +3009,7 @@ describe("the GuLoadBalancedAppExperimental pattern should support experimental 
     const stack = simpleGuStackForTesting({ env: { region: "eu-west-1" } });
     expect(() => {
       new GuLoadBalancedAppExperimental(stack, {
+        constructIdScope: "stack",
         ...topLevelPropsForVersionedDeployment(),
         ec2Props: {
           ...ec2PropsForVersionedDeployment(stack),
@@ -2944,6 +3023,7 @@ describe("the GuLoadBalancedAppExperimental pattern should support experimental 
     const stack = simpleGuStackForTesting({ env: { region: "eu-west-1" } });
     expect(() => {
       new GuLoadBalancedAppExperimental(stack, {
+        constructIdScope: "stack",
         ...topLevelPropsForVersionedDeployment(),
         ec2Props: {
           ...ec2PropsForVersionedDeployment(stack),
@@ -2972,6 +3052,7 @@ describe("the GuLoadBalancedAppExperimental pattern should support s3 sync for E
     const app = "test-gu";
     const buildIdentifier = "123";
     new GuLoadBalancedAppExperimental(stack, {
+      constructIdScope: "stack",
       applicationPort: 3000,
       app,
       access: { scope: AccessScope.PUBLIC },
@@ -3002,6 +3083,7 @@ describe("the GuLoadBalancedAppExperimental pattern should support s3 sync for E
 
     const createApp = (app: string) =>
       new GuLoadBalancedAppExperimental(stack, {
+        constructIdScope: "app",
         applicationPort: 9000,
         app,
         access: { scope: AccessScope.PUBLIC },

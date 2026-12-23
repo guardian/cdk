@@ -9,6 +9,12 @@ export interface GuECSManagedInstanceRoleExperimentalProps {
    * ECS cluster that this role will be used with
    */
   cluster: ICluster;
+  /**
+   * Prefix for the attached managed policy construct IDs.
+   *
+   * Defaults to `"ECS"` to preserve existing CloudFormation logical IDs.
+   */
+  policyIdPrefix?: string;
 }
 
 /**
@@ -21,10 +27,12 @@ export class GuECSManagedInstanceRoleExperimental extends GuRole {
   ecsInstanceRolePolicy: GuECSInstanceRolePolicyForManagedInstancesExperimental;
 
   constructor(scope: GuStack, id: string, props: GuECSManagedInstanceRoleExperimentalProps) {
+    const policyIdPrefix = props.policyIdPrefix ?? "ECS";
+
     // Allows the EC2 instance to pull images from the registry
     const ecsRegistryPullPolicy = ManagedPolicy.fromManagedPolicyArn(
       scope,
-      `${id}RegistryPullPolicy`,
+      `${policyIdPrefix}RegistryPullPolicy`,
       "arn:aws:iam::aws:policy/AmazonEC2ContainerRegistryReadOnly",
     );
 
@@ -36,7 +44,7 @@ export class GuECSManagedInstanceRoleExperimental extends GuRole {
     // Allows the EC2 instance to register with the cluster and ECS
     this.ecsInstanceRolePolicy = new GuECSInstanceRolePolicyForManagedInstancesExperimental(
       scope,
-      `${id}InstanceRolePolicy`,
+      `${policyIdPrefix}InstanceRolePolicy`,
       {
         cluster: props.cluster,
       },
