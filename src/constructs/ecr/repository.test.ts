@@ -7,6 +7,7 @@ describe("GuRepository", () => {
     const stack = simpleGuStackForTesting();
 
     const repository = new GuRepository(stack, "GuRepository", {
+      app: "cloudquery",
       name: "guardian/service-catalogue/cloudquery",
     });
 

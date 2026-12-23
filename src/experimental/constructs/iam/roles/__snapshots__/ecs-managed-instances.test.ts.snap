@@ -11,45 +11,7 @@ exports[`GuECSManagedInstanceRole matches snapshot of the generated CloudFormati
     "gu:cdk:version": "TEST",
   },
   "Resources": {
-    "ECSInstanceRole5196E36E": {
-      "Properties": {
-        "AssumeRolePolicyDocument": {
-          "Statement": [
-            {
-              "Action": "sts:AssumeRole",
-              "Effect": "Allow",
-              "Principal": {
-                "Service": "ec2.amazonaws.com",
-              },
-            },
-          ],
-          "Version": "2012-10-17",
-        },
-        "ManagedPolicyArns": [
-          "arn:aws:iam::aws:policy/AmazonEC2ContainerRegistryReadOnly",
-        ],
-        "Tags": [
-          {
-            "Key": "gu:cdk:version",
-            "Value": "TEST",
-          },
-          {
-            "Key": "gu:repo",
-            "Value": "guardian/cdk",
-          },
-          {
-            "Key": "Stack",
-            "Value": "test-stack",
-          },
-          {
-            "Key": "Stage",
-            "Value": "TEST",
-          },
-        ],
-      },
-      "Type": "AWS::IAM::Role",
-    },
-    "ECSInstanceRolePolicyD0240271": {
+    "ECSInstanceRolePolicyTestappC51B64C6": {
       "Properties": {
         "PolicyDocument": {
           "Statement": [
@@ -90,14 +52,56 @@ exports[`GuECSManagedInstanceRole matches snapshot of the generated CloudFormati
           ],
           "Version": "2012-10-17",
         },
-        "PolicyName": "ECSInstanceRolePolicyD0240271",
+        "PolicyName": "ECSInstanceRolePolicyTestappC51B64C6",
         "Roles": [
           {
-            "Ref": "ECSInstanceRole5196E36E",
+            "Ref": "ECSInstanceRoleTestapp53540322",
           },
         ],
       },
       "Type": "AWS::IAM::Policy",
+    },
+    "ECSInstanceRoleTestapp53540322": {
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Statement": [
+            {
+              "Action": "sts:AssumeRole",
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "ec2.amazonaws.com",
+              },
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "ManagedPolicyArns": [
+          "arn:aws:iam::aws:policy/AmazonEC2ContainerRegistryReadOnly",
+        ],
+        "Tags": [
+          {
+            "Key": "App",
+            "Value": "test-app",
+          },
+          {
+            "Key": "gu:cdk:version",
+            "Value": "TEST",
+          },
+          {
+            "Key": "gu:repo",
+            "Value": "guardian/cdk",
+          },
+          {
+            "Key": "Stack",
+            "Value": "test-stack",
+          },
+          {
+            "Key": "Stage",
+            "Value": "TEST",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::Role",
     },
   },
 }
