@@ -58,7 +58,12 @@ import {
   GuUnhealthyInstancesAlarm,
 } from "../../constructs/cloudwatch";
 import type { GuStack } from "../../constructs/core";
-import { AppIdentity, GuDistributionBucketParameter, GuLoggingStreamNameParameter } from "../../constructs/core";
+import {
+  AppIdentity,
+  GuDistributionBucketParameter,
+  GuLoggingStreamNameParameter,
+  GuParameter,
+} from "../../constructs/core";
 import { GuHttpsEgressSecurityGroup, GuSecurityGroup, GuVpc, SubnetType } from "../../constructs/ec2";
 import type { ContainerRepositoryName } from "../../constructs/ecr/repository";
 import { GuRepository } from "../../constructs/ecr/repository";
@@ -165,9 +170,24 @@ export interface EcsProps {
    * Which image to run.
    * This should be the image digest (e.g. 'sha256:abc123') to ensure immutable deployments.
    *
+   * Can be either:
+   * - A string: the image digest.
+   * - An object in the form `{ parameterized: true, name?: string; initial?: string }`:
+   *   creates an `${name}ImageIdentifier` CloudFormation parameter, allowing
+   *   the image to be changed at deploy time without a template change.
+   *   `initial` sets the parameter's default value.
+   *
+   * Use the parameterized form when infrastructure is defined in one repository
+   * and application code is built and deployed from another. The application
+   * repository's CD workflow can then update the image by setting the parameter,
+   * without needing to change and re-synthesise the infrastructure code.
+   *
+   * `initial` is only needed to provide an image for the first deployment, and
+   * can be removed afterwards;
+   *
    * @see https://docs.docker.com/dhi/core-concepts/digests
    */
-  imageIdentifier: string;
+  imageDigest: string | { parameterized: true; name?: string; initial?: string };
   cpu: number;
   memoryLimitMiB: number;
   /**
@@ -782,7 +802,15 @@ export class GuLoadBalancedAppExperimental extends Construct {
 
     // Setup ECS-specific infrastructure
     if (ecsProps) {
-      const { cpu, memoryLimitMiB, imageIdentifier, scaling, s3Config, managedInstancesCapacityProviders } = ecsProps;
+      const { cpu, memoryLimitMiB, imageDigest, scaling, s3Config, managedInstancesCapacityProviders } = ecsProps;
+
+      const imageIdentifierPlaceholder =
+        typeof imageDigest === "string"
+          ? imageDigest
+          : new GuParameter(scope, `${imageDigest.name ?? ""}ImageDigest`, {
+              type: "String",
+              default: imageDigest.initial,
+            }).valueAsString;
 
       const ecrRepoName =
         ecsProps.repositoryName ?? (scope.repositoryName ? `${scope.repositoryName}/${app}` : undefined);
@@ -797,9 +825,11 @@ export class GuLoadBalancedAppExperimental extends Construct {
         containerInsightsV2: ContainerInsights.ENHANCED,
       });
 
-      const image = new GuRepository(scope, "Repo", {
+      const repo = new GuRepository(scope, "Repo", {
         name: ecrRepoName,
-      }).getImage(imageIdentifier);
+      });
+
+      const image = ContainerImage.fromRegistry(repo.repositoryUriForDigest(imageIdentifierPlaceholder));
 
       const loggingStreamName = GuLoggingStreamNameParameter.getInstance(scope).valueAsString;
 
@@ -950,6 +980,7 @@ export class GuLoadBalancedAppExperimental extends Construct {
       }
 
       const taskDefinition = this.createManagedInstanceTaskDefinition(scope, cpu, memoryLimitMiB);
+      repo.grantPull(taskDefinition.obtainExecutionRole());
 
       const appContainer = taskDefinition.addContainer(app, {
         image,
