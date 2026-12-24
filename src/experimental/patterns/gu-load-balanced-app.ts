@@ -187,7 +187,7 @@ export interface EcsProps {
    *
    * @see https://docs.docker.com/dhi/core-concepts/digests
    */
-  imageIdentifier: string | { parameterized: true; name?: string; initial?: string };
+  imageDigest: string | { parameterized: true; name?: string; initial?: string };
   cpu: number;
   memoryLimitMiB: number;
   /**
@@ -793,14 +793,14 @@ export class GuLoadBalancedAppExperimental extends Construct {
 
     // Setup ECS-specific infrastructure
     if (ecsProps) {
-      const { cpu, memoryLimitMiB, imageIdentifier, scaling, s3Config, managedInstancesCapacityProviders } = ecsProps;
+      const { cpu, memoryLimitMiB, imageDigest, scaling, s3Config, managedInstancesCapacityProviders } = ecsProps;
 
       const imageIdentifierPlaceholder =
-        typeof imageIdentifier === "string"
-          ? imageIdentifier
-          : new GuParameter(scope, `${imageIdentifier.name ?? ""}ImageDigest`, {
+        typeof imageDigest === "string"
+          ? imageDigest
+          : new GuParameter(scope, `${imageDigest.name ?? ""}ImageDigest`, {
               type: "String",
-              default: imageIdentifier.initial,
+              default: imageDigest.initial,
             }).valueAsString;
 
       const ecrRepoName =
@@ -820,15 +820,7 @@ export class GuLoadBalancedAppExperimental extends Construct {
         name: ecrRepoName,
       });
 
-      const isParameterizedImage = typeof imageIdentifier !== "string";
-      // CloudFormation parameters break the `repositoryUriForTagOrDigest`
-      // method,  so we need to use `repositoryUriForDigest` instead when the
-      // image is parameterized.
-      const image = ContainerImage.fromRegistry(
-        isParameterizedImage
-          ? repo.repositoryUriForDigest(imageIdentifierPlaceholder)
-          : repo.repositoryUriForTagOrDigest(imageIdentifierPlaceholder),
-      );
+      const image = ContainerImage.fromRegistry(repo.repositoryUriForDigest(imageIdentifierPlaceholder));
 
       const loggingStreamName = GuLoggingStreamNameParameter.getInstance(scope).valueAsString;
 
