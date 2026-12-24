@@ -56,10 +56,46 @@ describe("the GuLoadBalancedAppExperimental pattern should support new ECS and h
             versionName: "v1",
           },
         },
-        imageIdentifier: "sha256:12345",
+        imageDigest: "sha256:12345",
       },
     });
     expect(Template.fromStack(stack).toJSON()).toMatchSnapshot();
+  });
+
+  it("should create an ImageDigest parameter when imageDigest is parameterized", function () {
+    const stack = simpleGuStackForTesting({ app: "test-gu", env: { region: "eu-west-1" } });
+    new GuLoadBalancedAppExperimental(stack, {
+      monitoringConfiguration: { noMonitoring: true },
+      applicationPort: 3000,
+      access: { scope: AccessScope.PUBLIC },
+      app: "test-gu",
+      certificateProps: {
+        domainName: "domain-name-for-your-application.example",
+      },
+      ecsProps: {
+        imageDigest: { parameterized: true, initial: "sha256:initial" },
+        cpu: 1024,
+        memoryLimitMiB: 2048,
+        scaling: { minimumTasks: 3, maximumTasks: 6 },
+        managedInstancesCapacityProviders: {
+          activeProvider: {
+            versionName: "v1",
+          },
+        },
+      },
+    });
+
+    const template = Template.fromStack(stack);
+    template.hasParameter("ImageDigest", { Type: "String", Default: "sha256:initial" });
+    template.hasResourceProperties("AWS::ECS::TaskDefinition", {
+      ContainerDefinitions: Match.arrayWith([
+        Match.objectLike({
+          Image: {
+            "Fn::Join": ["", Match.arrayWith([Match.stringLikeRegexp("@$"), { Ref: "ImageDigest" }])],
+          },
+        }),
+      ]),
+    });
   });
 
   it("should create S3 Files resources and mount them in the ECS task definition", function () {
@@ -76,7 +112,7 @@ describe("the GuLoadBalancedAppExperimental pattern should support new ECS and h
         cpu: 1024,
         memoryLimitMiB: 2048,
         scaling: { minimumTasks: 3, maximumTasks: 6 },
-        imageIdentifier: "sha256:12345",
+        imageDigest: "sha256:12345",
         s3Config: {
           ...getDefaultS3ConfigMount(stack, { app: "test-gu" }),
           containerPath: "/amiable",
@@ -249,7 +285,7 @@ describe("the GuLoadBalancedAppExperimental pattern should support new ECS and h
         cpu: 1024,
         memoryLimitMiB: 2048,
         scaling: { minimumTasks: 3, maximumTasks: 6 },
-        imageIdentifier: "sha256:12345",
+        imageDigest: "sha256:12345",
         s3Config: {
           containerPath: "/override",
           bucket: "custom-bucket",
@@ -298,7 +334,7 @@ describe("the GuLoadBalancedAppExperimental pattern should support new ECS and h
         cpu: 1024,
         memoryLimitMiB: 2048,
         scaling: { minimumTasks: 3, maximumTasks: 6 },
-        imageIdentifier: "sha256:12345",
+        imageDigest: "sha256:12345",
         managedInstancesCapacityProviders: { activeProvider: { versionName: "v1" } },
       },
     });
@@ -326,7 +362,7 @@ describe("the GuLoadBalancedAppExperimental pattern should support new ECS and h
         cpu: 1024,
         memoryLimitMiB: 2048,
         scaling: { minimumTasks: 3, maximumTasks: 6 },
-        imageIdentifier: "sha256:12345",
+        imageDigest: "sha256:12345",
         managedInstancesCapacityProviders: { activeProvider: { versionName: "v1" } },
       },
     });
@@ -351,7 +387,7 @@ describe("the GuLoadBalancedAppExperimental pattern should support new ECS and h
         cpu: 1024,
         memoryLimitMiB: 2048,
         scaling: { minimumTasks: 3, maximumTasks: 6 },
-        imageIdentifier: "sha256:12345",
+        imageDigest: "sha256:12345",
         managedInstancesCapacityProviders: {
           activeProvider: {
             versionName: "v1",
@@ -420,7 +456,7 @@ describe("the GuLoadBalancedAppExperimental pattern should support new ECS and h
         cpu: 1024,
         memoryLimitMiB: 2048,
         scaling: { minimumTasks: 3, maximumTasks: 6, cpuScaling: { targetValue: 20 } },
-        imageIdentifier: "sha256:12345",
+        imageDigest: "sha256:12345",
         managedInstancesCapacityProviders: {
           activeProvider: {
             versionName: "v1",
@@ -462,7 +498,7 @@ describe("the GuLoadBalancedAppExperimental pattern should support new ECS and h
         cpu: 1024,
         memoryLimitMiB: 2048,
         scaling: { minimumTasks: 3, maximumTasks: 6, cpuScaling: { targetValue: 20 } },
-        imageIdentifier: "sha256:12345",
+        imageDigest: "sha256:12345",
         managedInstancesCapacityProviders: {
           activeProvider: {
             versionName: "v1",
@@ -520,7 +556,7 @@ describe("the GuLoadBalancedAppExperimental pattern should support new ECS and h
         cpu: 1024,
         memoryLimitMiB: 2048,
         scaling: { minimumTasks: 3, maximumTasks: 6, cpuScaling: { targetValue: 20 } },
-        imageIdentifier: "sha256:12345",
+        imageDigest: "sha256:12345",
         managedInstancesCapacityProviders: {
           activeProvider: {
             versionName: "v1",
@@ -571,7 +607,7 @@ describe("the GuLoadBalancedAppExperimental pattern should support new ECS and h
         cpu: 1024,
         memoryLimitMiB: 2048,
         scaling: { minimumTasks: 3, maximumTasks: 6, cpuScaling: { targetValue: 20 } },
-        imageIdentifier: "sha256:12345",
+        imageDigest: "sha256:12345",
         managedInstancesCapacityProviders: {
           activeProvider: {
             versionName: "v1",
@@ -643,7 +679,7 @@ describe("the GuLoadBalancedAppExperimental pattern should support new ECS and h
         cpu: 1024,
         memoryLimitMiB: 2048,
         scaling: { minimumTasks: 3, maximumTasks: 6, cpuScaling: { targetValue: 20 } },
-        imageIdentifier: "sha256:12345",
+        imageDigest: "sha256:12345",
         managedInstancesCapacityProviders: {
           activeProvider: {
             versionName: "v1",
@@ -704,7 +740,7 @@ describe("the GuLoadBalancedAppExperimental pattern should support new ECS and h
         cpu: 1024,
         memoryLimitMiB: 2048,
         scaling: { minimumTasks: 3, maximumTasks: 6, cpuScaling: { targetValue: 20 } },
-        imageIdentifier: "sha256:12345",
+        imageDigest: "sha256:12345",
         managedInstancesCapacityProviders: {
           activeProvider: {
             versionName: "v1",
@@ -743,7 +779,7 @@ describe("the GuLoadBalancedAppExperimental pattern should support new ECS and h
             cpu: 1024,
             memoryLimitMiB: 2048,
             scaling: { minimumTasks: 3, maximumTasks: 6, cpuScaling: { targetValue: 20 } },
-            imageIdentifier: "sha256:12345",
+            imageDigest: "sha256:12345",
             managedInstancesCapacityProviders: {
               activeProvider: {
                 versionName: "v1",
@@ -778,7 +814,7 @@ describe("the GuLoadBalancedAppExperimental pattern should support new ECS and h
             cpu: 1024,
             memoryLimitMiB: 2048,
             scaling: { minimumTasks: 3, maximumTasks: 6, cpuScaling: { targetValue: 20 } },
-            imageIdentifier: "sha256:12345",
+            imageDigest: "sha256:12345",
             managedInstancesCapacityProviders: {
               activeProvider: {
                 versionName: "v1",
@@ -817,7 +853,7 @@ describe("the GuLoadBalancedAppExperimental pattern should support new ECS and h
             cpu: 1024,
             memoryLimitMiB: 2048,
             scaling: { minimumTasks: 3, maximumTasks: 6, cpuScaling: { targetValue: 20 } },
-            imageIdentifier: "sha256:12345",
+            imageDigest: "sha256:12345",
             managedInstancesCapacityProviders: {
               activeProvider: {
                 versionName: "v1",
@@ -853,7 +889,7 @@ describe("the GuLoadBalancedAppExperimental pattern should support new ECS and h
             cpu: 1024,
             memoryLimitMiB: 2048,
             scaling: { minimumTasks: 0, maximumTasks: 0 },
-            imageIdentifier: "sha256:12345",
+            imageDigest: "sha256:12345",
             managedInstancesCapacityProviders: {
               activeProvider: {
                 versionName: "v1",
@@ -898,7 +934,7 @@ describe("the GuLoadBalancedAppExperimental pattern should support new ECS and h
         cpu: 1024,
         memoryLimitMiB: 2048,
         scaling: { minimumTasks: 3, maximumTasks: 6, cpuScaling: { targetValue: 20 } },
-        imageIdentifier: "sha256:12345",
+        imageDigest: "sha256:12345",
         repositoryName: "guardian/some-other-repo/app",
         managedInstancesCapacityProviders: {
           activeProvider: {
@@ -936,7 +972,7 @@ describe("the GuLoadBalancedAppExperimental pattern should support new ECS and h
             cpu: 1024,
             memoryLimitMiB: 2048,
             scaling: { minimumTasks: 3, maximumTasks: 6, cpuScaling: { targetValue: 20 } },
-            imageIdentifier: "sha256:12345",
+            imageDigest: "sha256:12345",
             managedInstancesCapacityProviders: {
               activeProvider: {
                 versionName: "v1",
@@ -966,7 +1002,7 @@ describe("the GuLoadBalancedAppExperimental pattern should support new ECS and h
         cpu: 1024,
         memoryLimitMiB: 2048,
         scaling: { minimumTasks: 3, maximumTasks: 6, cpuScaling: { targetValue: 20 } },
-        imageIdentifier: "sha256:12345",
+        imageDigest: "sha256:12345",
         managedInstancesCapacityProviders: {
           activeProvider: {
             versionName: "v1",
@@ -1005,7 +1041,7 @@ describe("the GuLoadBalancedAppExperimental pattern should support new ECS and h
         cpu: 1024,
         memoryLimitMiB: 2048,
         scaling: { minimumTasks: 3, maximumTasks: 6, cpuScaling: { targetValue: 20 } },
-        imageIdentifier: "sha256:12345",
+        imageDigest: "sha256:12345",
         managedInstancesCapacityProviders: {
           activeProvider: {
             versionName: "v1",
@@ -1060,7 +1096,7 @@ describe("the GuLoadBalancedAppExperimental pattern should support new ECS and h
             scaleOutCooldown: Duration.seconds(60),
           },
         },
-        imageIdentifier: "sha256:12345",
+        imageDigest: "sha256:12345",
         managedInstancesCapacityProviders: {
           activeProvider: {
             versionName: "v1",
@@ -1114,7 +1150,7 @@ describe("the GuLoadBalancedAppExperimental pattern should support new ECS and h
             },
           },
         },
-        imageIdentifier: "sha256:12345",
+        imageDigest: "sha256:12345",
       },
     });
     // We have two providers (so we won't try to delete the retained provider while it's still in use)
