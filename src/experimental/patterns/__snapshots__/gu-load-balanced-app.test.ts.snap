@@ -2655,6 +2655,7 @@ exports[`the GuLoadBalancedAppExperimental pattern should support new ECS and hy
       "GuArtifactsAccountId",
       "GuLoggingStreamNameParameter",
       "GuHttpsEgressSecurityGroup",
+      "GuHttpsEgressSecurityGroup",
       "GuECSManagedInstanceRoleExperimental",
       "GuECSInstanceRolePolicyForManagedInstancesExperimental",
       "GuRiffRaffDeploymentIdParameterExperimental",
@@ -2925,6 +2926,46 @@ exports[`the GuLoadBalancedAppExperimental pattern should support new ECS and hy
         ],
       },
       "Type": "AWS::IAM::Role",
+    },
+    "ECSManagedInstancesSecurityGroupTestguecs41E7A23C": {
+      "Properties": {
+        "GroupDescription": "Allow all outbound HTTPS traffic",
+        "SecurityGroupEgress": [
+          {
+            "CidrIp": "0.0.0.0/0",
+            "Description": "Allow all outbound HTTPS traffic",
+            "FromPort": 443,
+            "IpProtocol": "tcp",
+            "ToPort": 443,
+          },
+        ],
+        "Tags": [
+          {
+            "Key": "App",
+            "Value": "test-gu-ecs",
+          },
+          {
+            "Key": "gu:cdk:version",
+            "Value": "TEST",
+          },
+          {
+            "Key": "gu:repo",
+            "Value": "guardian/cdk",
+          },
+          {
+            "Key": "Stack",
+            "Value": "test-stack",
+          },
+          {
+            "Key": "Stage",
+            "Value": "TEST",
+          },
+        ],
+        "VpcId": {
+          "Ref": "VpcId",
+        },
+      },
+      "Type": "AWS::EC2::SecurityGroup",
     },
     "EcsService81FC6EF6": {
       "DependsOn": [
@@ -3894,7 +3935,7 @@ exports[`the GuLoadBalancedAppExperimental pattern should support new ECS and hy
               "SecurityGroups": [
                 {
                   "Fn::GetAtt": [
-                    "GuHttpsEgressSecurityGroupTestguecs783F2306",
+                    "ECSManagedInstancesSecurityGroupTestguecs41E7A23C",
                     "GroupId",
                   ],
                 },
