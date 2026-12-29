@@ -1150,10 +1150,10 @@ export class GuLoadBalancedAppExperimental extends Construct {
         const normalizedPrefix = s3Config.path.endsWith("/") ? s3Config.path : `${s3Config.path}/`;
         const bucketArn = GuS3Bucket.fromBucketName(this, "ConfigBucket", s3Config.bucket).bucketArn;
         // Default vpc/privateSubnets create per-app CFN parameter tokens that point at the same SSM values,
-        // so only include construct/subnet identities when callers pass explicit overrides.
-        const vpcKey = props.vpc ? props.vpc.node.addr : "default-vpc";
-        const subnetsKey = props.privateSubnets
-          ? props.privateSubnets.map((subnet) => subnet.subnetId)
+        // so only include resolved CFN identities when callers pass explicit overrides.
+        const vpcKey: unknown = props.vpc ? scope.resolve(props.vpc.vpcId) : "default-vpc";
+        const subnetsKey: unknown = props.privateSubnets
+          ? props.privateSubnets.map((subnet) => scope.resolve(subnet.subnetId) as unknown)
           : "default-private-subnets";
         const s3MountKey = JSON.stringify([vpcKey, subnetsKey, s3Config.bucket, normalizedPrefix]);
 

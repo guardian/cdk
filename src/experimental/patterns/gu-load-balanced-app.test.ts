@@ -1,4 +1,4 @@
-import { App, CfnResource, Duration, Size, TagManager } from "aws-cdk-lib";
+import { App, CfnParameter, CfnResource, Duration, Fn, Size, TagManager } from "aws-cdk-lib";
 import { Match, Template } from "aws-cdk-lib/assertions";
 import {
   BlockDeviceVolume,
@@ -3280,6 +3280,52 @@ describe("the GuLoadBalancedAppExperimental pattern should support s3 sync for E
     const template = Template.fromStack(stack);
     template.resourceCountIs("AWS::S3Files::FileSystem", 2);
     template.resourceCountIs("AWS::S3Files::MountTarget", 6);
+  });
+
+  it("should deduplicate S3 Files mounts across separate Vpc.fromVpcAttributes calls with the same tokens", function () {
+    const stack = simpleGuStackForTesting({ env: { region: "eu-west-1" } });
+    const vpcIdParam = new CfnParameter(stack, "SharedVpcId", { type: "AWS::EC2::VPC::Id" });
+    const privateSubnetsParam = new CfnParameter(stack, "SharedPrivateSubnets", { type: "List<AWS::EC2::Subnet::Id>" });
+    const subnetIds = [0, 1, 2].map((i) => Fn.select(i, privateSubnetsParam.valueAsList));
+
+    const createAppWithImportedVpc = (app: string) => {
+      const vpc = Vpc.fromVpcAttributes(stack, `ImportedVpc-${app}`, {
+        vpcId: vpcIdParam.valueAsString,
+        availabilityZones: ["eu-west-1a", "eu-west-1b", "eu-west-1c"],
+        privateSubnetIds: subnetIds,
+      });
+
+      new GuLoadBalancedAppExperimental(stack, {
+        applicationPort: 9000,
+        app,
+        access: { scope: AccessScope.PUBLIC },
+        monitoringConfiguration: { noMonitoring: true },
+        vpc,
+        privateSubnets: vpc.privateSubnets,
+        ecsProps: {
+          imageIdentifier: "sha256:abc123",
+          repositoryName: `guardian/test/${app}`,
+          cpu: 512,
+          memoryLimitMiB: 1024,
+          scaling: { minimumTasks: 1, maximumTasks: 2 },
+          s3Config: {
+            containerPath: "/etc/gu/s3-sync/",
+            bucket: "shared-config-bucket",
+            path: "test-stack/TEST/shared/conf/",
+          },
+          managedInstancesCapacityProviders: {
+            activeProvider: { versionName: "v1" },
+          },
+        },
+      });
+    };
+
+    createAppWithImportedVpc("first-app");
+    createAppWithImportedVpc("second-app");
+
+    const template = Template.fromStack(stack);
+    template.resourceCountIs("AWS::S3Files::FileSystem", 1);
+    template.resourceCountIs("AWS::S3Files::MountTarget", 3);
   });
 });
 
