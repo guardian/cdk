@@ -540,6 +540,15 @@ interface TargetGroups {
   ecs?: GuApplicationTargetGroup;
 }
 
+interface SharedS3FilesMount {
+  fileSystem: CfnFileSystem;
+  mountTargetSecurityGroup: GuSecurityGroup;
+  mountTargets: CfnMountTarget[];
+}
+
+// Scoped per GuStack so identical mounts share one filesystem without leaking across stacks.
+const s3FilesMountCache = new WeakMap<GuStack, Map<string, SharedS3FilesMount>>();
+
 /**
  * Pattern which creates the resources needed to run an application on EC2 or ECS (Elastic Container Service)
  * behind a load balancer.
@@ -1140,103 +1149,140 @@ export class GuLoadBalancedAppExperimental extends Construct {
       if (s3Config) {
         const normalizedPrefix = s3Config.path.endsWith("/") ? s3Config.path : `${s3Config.path}/`;
         const bucketArn = GuS3Bucket.fromBucketName(this, "ConfigBucket", s3Config.bucket).bucketArn;
-        const role = new Role(scope, AppIdentity.addAppToStringEnd(props, "S3FilesRole"), {
-          assumedBy: new ServicePrincipal("elasticfilesystem.amazonaws.com").withConditions({
-            StringEquals: {
-              "aws:SourceAccount": scope.account,
-            },
-            ArnLike: {
-              "aws:SourceArn": `arn:${Aws.PARTITION}:s3files:${scope.region}:${scope.account}:file-system/*`,
-            },
-          }),
-          description: `Role used by the S3 Files filesystem for ${app} mount`,
-        });
+        // Default vpc/privateSubnets create per-app CFN parameter tokens that point at the same SSM values,
+        // so only include construct/subnet identities when callers pass explicit overrides.
+        const vpcKey = props.vpc ? props.vpc.node.addr : "default-vpc";
+        const subnetsKey = props.privateSubnets
+          ? props.privateSubnets.map((subnet) => subnet.subnetId)
+          : "default-private-subnets";
+        const s3MountKey = JSON.stringify([vpcKey, subnetsKey, s3Config.bucket, normalizedPrefix]);
 
-        // S3 Files needs synchronization permissions even when the container mount is read-only.
-        // The file system prefix does not implicitly restrict these IAM permissions.
-        role.addToPrincipalPolicy(
-          new PolicyStatement({
-            effect: Effect.ALLOW,
-            actions: ["s3:ListBucket", "s3:ListBucketVersions", "s3:GetBucketVersioning", "s3:GetBucketLocation"],
-            resources: [bucketArn],
-          }),
-        );
-        role.addToPrincipalPolicy(
-          new PolicyStatement({
-            effect: Effect.ALLOW,
-            actions: ["s3:AbortMultipartUpload", "s3:DeleteObject*", "s3:GetObject*", "s3:List*", "s3:PutObject*"],
-            resources: [`${bucketArn}/*`],
-          }),
-        );
-        role.addToPrincipalPolicy(
-          new PolicyStatement({
-            effect: Effect.ALLOW,
-            actions: ["kms:GenerateDataKey", "kms:Encrypt", "kms:Decrypt", "kms:ReEncryptFrom", "kms:ReEncryptTo"],
-            resources: [`arn:${Aws.PARTITION}:kms:${scope.region}:${scope.account}:key/*`],
-            conditions: {
-              StringLike: {
-                "kms:ViaService": `s3.${scope.region}.${Aws.URL_SUFFIX}`,
-                "kms:EncryptionContext:aws:s3:arn": [bucketArn, `${bucketArn}/*`],
+        let stackMounts = s3FilesMountCache.get(scope);
+        if (!stackMounts) {
+          stackMounts = new Map();
+          s3FilesMountCache.set(scope, stackMounts);
+        }
+
+        let sharedMount = stackMounts.get(s3MountKey);
+        if (sharedMount) {
+          sharedMount.mountTargetSecurityGroup.addIngressRule(
+            httpsEgressSecurityGroup,
+            Port.tcp(2049),
+            `Allow ECS tasks for ${app} to mount S3 Files`,
+          );
+        } else {
+          const role = new Role(scope, AppIdentity.addAppToStringEnd(props, "S3FilesRole"), {
+            assumedBy: new ServicePrincipal("elasticfilesystem.amazonaws.com").withConditions({
+              StringEquals: {
+                "aws:SourceAccount": scope.account,
               },
-            },
-          }),
-        );
+              ArnLike: {
+                "aws:SourceArn": `arn:${Aws.PARTITION}:s3files:${scope.region}:${scope.account}:file-system/*`,
+              },
+            }),
+            description: `Role used by the S3 Files filesystem for ${app} mount`,
+          });
 
-        // EventBridge permissions: S3 Files creates rules prefixed "DO-NOT-DELETE-S3-Files"
-        // to detect S3 object changes and trigger data synchronization
-        role.addToPrincipalPolicy(
-          new PolicyStatement({
-            effect: Effect.ALLOW,
-            actions: [
-              "events:DeleteRule",
-              "events:DisableRule",
-              "events:EnableRule",
-              "events:PutRule",
-              "events:PutTargets",
-              "events:RemoveTargets",
+          // S3 Files needs synchronization permissions even when the container mount is read-only.
+          // The file system prefix does not implicitly restrict these IAM permissions.
+          role.addToPrincipalPolicy(
+            new PolicyStatement({
+              effect: Effect.ALLOW,
+              actions: ["s3:ListBucket", "s3:ListBucketVersions", "s3:GetBucketVersioning", "s3:GetBucketLocation"],
+              resources: [bucketArn],
+            }),
+          );
+          role.addToPrincipalPolicy(
+            new PolicyStatement({
+              effect: Effect.ALLOW,
+              actions: ["s3:AbortMultipartUpload", "s3:DeleteObject*", "s3:GetObject*", "s3:List*", "s3:PutObject*"],
+              resources: [`${bucketArn}/*`],
+            }),
+          );
+          role.addToPrincipalPolicy(
+            new PolicyStatement({
+              effect: Effect.ALLOW,
+              actions: ["kms:GenerateDataKey", "kms:Encrypt", "kms:Decrypt", "kms:ReEncryptFrom", "kms:ReEncryptTo"],
+              resources: [`arn:${Aws.PARTITION}:kms:${scope.region}:${scope.account}:key/*`],
+              conditions: {
+                StringLike: {
+                  "kms:ViaService": `s3.${scope.region}.${Aws.URL_SUFFIX}`,
+                  "kms:EncryptionContext:aws:s3:arn": [bucketArn, `${bucketArn}/*`],
+                },
+              },
+            }),
+          );
+
+          // EventBridge permissions: S3 Files creates rules prefixed "DO-NOT-DELETE-S3-Files"
+          // to detect S3 object changes and trigger data synchronization
+          role.addToPrincipalPolicy(
+            new PolicyStatement({
+              effect: Effect.ALLOW,
+              actions: [
+                "events:DeleteRule",
+                "events:DisableRule",
+                "events:EnableRule",
+                "events:PutRule",
+                "events:PutTargets",
+                "events:RemoveTargets",
+              ],
+              resources: [`arn:${Aws.PARTITION}:events:*:*:rule/DO-NOT-DELETE-S3-Files*`],
+              conditions: { StringEquals: { "events:ManagedBy": "elasticfilesystem.amazonaws.com" } },
+            }),
+          );
+
+          role.addToPrincipalPolicy(
+            new PolicyStatement({
+              effect: Effect.ALLOW,
+              actions: ["events:DescribeRule", "events:ListTargetsByRule"],
+              resources: [`arn:${Aws.PARTITION}:events:*:*:rule/*`],
+            }),
+          );
+
+          role.addToPrincipalPolicy(
+            new PolicyStatement({
+              effect: Effect.ALLOW,
+              actions: ["events:ListRuleNamesByTarget", "events:ListRules"],
+              resources: ["*"],
+            }),
+          );
+
+          const fileSystem = new CfnFileSystem(scope, AppIdentity.addAppToStringEnd(props, "S3FilesFileSystem"), {
+            bucket: bucketArn,
+            prefix: normalizedPrefix,
+            roleArn: role.roleArn,
+          });
+          // Referencing the role ARN alone does not wait for its separately provisioned policy.
+          fileSystem.node.addDependency(role);
+
+          const mountTargetSecurityGroup = new GuSecurityGroup(scope, "S3FilesMountTargetSecurityGroup", {
+            app: `${app}-s3files`,
+            vpc,
+            allowAllOutbound: false,
+            ingresses: [
+              {
+                range: Peer.securityGroupId(httpsEgressSecurityGroup.securityGroupId),
+                port: Port.tcp(2049),
+                description: "Allow ECS tasks to mount S3 Files",
+              },
             ],
-            resources: [`arn:${Aws.PARTITION}:events:*:*:rule/DO-NOT-DELETE-S3-Files*`],
-            conditions: { StringEquals: { "events:ManagedBy": "elasticfilesystem.amazonaws.com" } },
-          }),
-        );
+            egresses: [],
+          });
 
-        role.addToPrincipalPolicy(
-          new PolicyStatement({
-            effect: Effect.ALLOW,
-            actions: ["events:DescribeRule", "events:ListTargetsByRule"],
-            resources: [`arn:${Aws.PARTITION}:events:*:*:rule/*`],
-          }),
-        );
+          const mountTargets = privateSubnets.map(
+            (subnet, index) =>
+              new CfnMountTarget(scope, AppIdentity.addAppToStringEnd(props, `S3FilesMountTarget${index}`), {
+                fileSystemId: fileSystem.attrFileSystemId,
+                subnetId: subnet.subnetId,
+                securityGroups: [mountTargetSecurityGroup.securityGroupId],
+              }),
+          );
 
-        role.addToPrincipalPolicy(
-          new PolicyStatement({
-            effect: Effect.ALLOW,
-            actions: ["events:ListRuleNamesByTarget", "events:ListRules"],
-            resources: ["*"],
-          }),
-        );
+          sharedMount = { fileSystem, mountTargetSecurityGroup, mountTargets };
+          stackMounts.set(s3MountKey, sharedMount);
+        }
 
-        const fileSystem = new CfnFileSystem(scope, AppIdentity.addAppToStringEnd(props, "S3FilesFileSystem"), {
-          bucket: bucketArn,
-          prefix: normalizedPrefix,
-          roleArn: role.roleArn,
-        });
-        // Referencing the role ARN alone does not wait for its separately provisioned policy.
-        fileSystem.node.addDependency(role);
-
-        const mountTargetSecurityGroup = new GuSecurityGroup(scope, "S3FilesMountTargetSecurityGroup", {
-          app: `${app}-s3files`,
-          vpc,
-          allowAllOutbound: false,
-          ingresses: [
-            {
-              range: Peer.securityGroupId(httpsEgressSecurityGroup.securityGroupId),
-              port: Port.tcp(2049),
-              description: "Allow ECS tasks to mount S3 Files",
-            },
-          ],
-          egresses: [],
-        });
+        const { fileSystem, mountTargetSecurityGroup, mountTargets } = sharedMount;
         new CfnSecurityGroupEgress(scope, AppIdentity.addAppToStringEnd(props, "S3FilesTaskEgress"), {
           groupId: httpsEgressSecurityGroup.securityGroupId,
           destinationSecurityGroupId: mountTargetSecurityGroup.securityGroupId,
@@ -1245,15 +1291,6 @@ export class GuLoadBalancedAppExperimental extends Construct {
           toPort: 2049,
           description: "Allow NFS traffic to S3 Files mount targets",
         });
-
-        const mountTargets = privateSubnets.map(
-          (subnet, index) =>
-            new CfnMountTarget(scope, AppIdentity.addAppToStringEnd(props, `S3FilesMountTarget${index}`), {
-              fileSystemId: fileSystem.attrFileSystemId,
-              subnetId: subnet.subnetId,
-              securityGroups: [mountTargetSecurityGroup.securityGroupId],
-            }),
-        );
         ecsService.node.addDependency(...mountTargets);
 
         taskDefinition.addToTaskRolePolicy(
