@@ -13,6 +13,7 @@ describe("GuECSManagedInstanceRole", () => {
     );
 
     new GuECSManagedInstanceRoleExperimental(stack, "ECSInstanceRole", {
+      app: "test-app",
       cluster,
     });
 
@@ -28,6 +29,7 @@ describe("GuECSManagedInstanceRole", () => {
     );
 
     new GuECSManagedInstanceRoleExperimental(stack, "ECSInstanceRole", {
+      app: "test-app",
       cluster,
     });
 
@@ -56,6 +58,7 @@ describe("GuECSManagedInstanceRole", () => {
     );
 
     new GuECSManagedInstanceRoleExperimental(stack, "ECSInstanceRole", {
+      app: "test-app",
       cluster,
     });
 

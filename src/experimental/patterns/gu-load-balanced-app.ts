@@ -201,6 +201,17 @@ export interface EcsProps {
     cpuScaling?: Pick<TargetTrackingScalingPolicyProps, "targetValue" | "scaleInCooldown" | "scaleOutCooldown">;
   };
   /**
+   * Optional shared ECS cluster to attach this app's service to.
+   * When omitted, a new cluster is created for this app.
+   */
+  cluster?: Cluster;
+  /**
+   * Optional shared Managed Instances capacity provider to run this app's tasks on.
+   * When provided, this app skips creating its own managed instances role, instance profile,
+   * infrastructure role, and capacity provider(s). Requires `cluster` to also be provided.
+   */
+  capacityProvider?: ManagedInstancesCapacityProvider;
+  /**
    * These props can be used to determine which managed instances your ECS tasks will run on. Generally speaking, you
    * only need to specify the activeProvider section.
    *
@@ -212,8 +223,10 @@ export interface EcsProps {
    * section. This should be deployed to move all tasks to your new capacity provider configuration whilst leaving the
    * old capacity provider in AWS. The original capacity provider can be tidied up in a subsequent deployment by
    * removing the `retainedProvider` section.
+   *
+   * Required unless a shared `capacityProvider` is provided.
    */
-  managedInstancesCapacityProviders: {
+  managedInstancesCapacityProviders?: {
     activeProvider: GuLoadBalancedAppCapacityProviderProps;
     retainedProvider?: GuLoadBalancedAppCapacityProviderProps;
   };
@@ -561,6 +574,16 @@ export class GuLoadBalancedAppExperimental extends Construct {
    */
   public readonly ecsService?: FargateService;
   /**
+   * The ECS Cluster used by this pattern (either shared via `ecsProps.cluster` or created by this pattern).
+   * Only available if `ecsProps` are specified.
+   */
+  public readonly ecsCluster?: Cluster;
+  /**
+   * The active Managed Instances capacity provider used by this pattern (either shared via
+   * `ecsProps.capacityProvider` or created by this pattern). Only available if `ecsProps` are specified.
+   */
+  public readonly capacityProvider?: ManagedInstancesCapacityProvider;
+  /**
    * The volumes of the ECS task definition. This will only be available if `ecsProps` are specified.
    *
    * It initially contains the log router's volume, plus the S3 Files volume if `s3Config` is set. The array is written
@@ -784,6 +807,22 @@ export class GuLoadBalancedAppExperimental extends Construct {
     if (ecsProps) {
       const { cpu, memoryLimitMiB, imageIdentifier, scaling, s3Config, managedInstancesCapacityProviders } = ecsProps;
 
+      if (ecsProps.capacityProvider && !ecsProps.cluster) {
+        throw new Error("Invalid configuration: ecsProps.capacityProvider requires ecsProps.cluster to be provided.");
+      }
+
+      if (ecsProps.capacityProvider && managedInstancesCapacityProviders) {
+        throw new Error(
+          "Invalid configuration: provide either ecsProps.capacityProvider or ecsProps.managedInstancesCapacityProviders, not both.",
+        );
+      }
+
+      if (!ecsProps.capacityProvider && !managedInstancesCapacityProviders) {
+        throw new Error(
+          "Invalid configuration: either ecsProps.capacityProvider or ecsProps.managedInstancesCapacityProviders must be provided.",
+        );
+      }
+
       const ecrRepoName =
         ecsProps.repositoryName ?? (scope.repositoryName ? `${scope.repositoryName}/${app}` : undefined);
       if (!ecrRepoName) {
@@ -792,12 +831,16 @@ export class GuLoadBalancedAppExperimental extends Construct {
         );
       }
 
-      const cluster = new Cluster(this, "EcsCluster", {
-        vpc,
-        containerInsightsV2: ContainerInsights.ENHANCED,
-      });
+      const cluster =
+        ecsProps.cluster ??
+        new Cluster(this, "EcsCluster", {
+          vpc,
+          containerInsightsV2: ContainerInsights.ENHANCED,
+        });
+      this.ecsCluster = cluster;
 
       const image = new GuRepository(scope, "Repo", {
+        app,
         name: ecrRepoName,
       }).getImage(imageIdentifier);
 
@@ -837,119 +880,141 @@ export class GuLoadBalancedAppExperimental extends Construct {
         vpc,
       });
 
-      // Managed Instances infrastructure
+      let activeCapacityProvider: ManagedInstancesCapacityProvider;
 
-      // GuardDuty is enabled at the organisation level and runs as a sidecar.
-      // We need to add specific permissions to allow pulling the GuardDuty image.
-      // See https://docs.aws.amazon.com/guardduty/latest/ug/prereq-runtime-monitoring-ecs-support.html.
-      //
-      // GuardDuty only supports runtime monitoring for ECS Fargate.
-      // For ECS Managed Instances, it supports the Malware Protection for EC2.
-      // See https://docs.aws.amazon.com/guardduty/latest/ug/guardduty_managed-instances.html
+      if (ecsProps.capacityProvider) {
+        activeCapacityProvider = ecsProps.capacityProvider;
+      } else {
+        // Guaranteed by validation at the start of the `if (ecsProps)` block.
+        const capacityProviderProps = managedInstancesCapacityProviders!;
 
-      // This is the same as the recommend role for ecs managed instances capacity providers,
-      // except without the `instanceProfileName` set to "ecsInstanceRole" in the `instanceProfile`.
-      //
-      // AWS recommend instanceProfileName is set to ecsInstanceRole as the managed policy
-      // AmazonECSInfrastructureRolePolicyForManagedInstances is by default set to scope `iam:PassRole`
-      // to `arn:aws:iam::*:role/ecsInstanceRole*`.
-      //
-      // Unfortunately setting `instanceProfileName` to ecsInstanceRole means that cloud formation can not
-      // re-deploy the instance role, as it can't generate a different name to cycle between them. For this
-      // reason we do not specify `instanceProfileName`, and we create a custom infrastructure role that
-      // uses the AmazonECSInfrastructureRolePolicyForManagedInstances managed policy and explicitly scopes
-      // `iam:PassRole` to EC2 instances.
-      //
-      // To read more {@link https://docs.aws.amazon.com/AmazonECS/latest/developerguide/managed-instances-instance-profile.html}
-      const ecsInstanceRole = new GuECSManagedInstanceRoleExperimental(scope, "ECSManagedInstancesRole", {
-        cluster: cluster,
-      });
+        // Managed Instances infrastructure
 
-      const instanceProfile = new InstanceProfile(scope, "ECSInstanceProfile", {
-        role: ecsInstanceRole,
-      });
+        // GuardDuty is enabled at the organisation level and runs as a sidecar.
+        // We need to add specific permissions to allow pulling the GuardDuty image.
+        // See https://docs.aws.amazon.com/guardduty/latest/ug/prereq-runtime-monitoring-ecs-support.html.
+        //
+        // GuardDuty only supports runtime monitoring for ECS Fargate.
+        // For ECS Managed Instances, it supports the Malware Protection for EC2.
+        // See https://docs.aws.amazon.com/guardduty/latest/ug/guardduty_managed-instances.html
 
-      const ecsInfrastructurePolicy = ManagedPolicy.fromManagedPolicyArn(
-        scope,
-        "ECSInfrastructurePolicy",
-        "arn:aws:iam::aws:policy/AmazonECSInfrastructureRolePolicyForManagedInstances",
-      );
+        // This is the same as the recommend role for ecs managed instances capacity providers,
+        // except without the `instanceProfileName` set to "ecsInstanceRole" in the `instanceProfile`.
+        //
+        // AWS recommend instanceProfileName is set to ecsInstanceRole as the managed policy
+        // AmazonECSInfrastructureRolePolicyForManagedInstances is by default set to scope `iam:PassRole`
+        // to `arn:aws:iam::*:role/ecsInstanceRole*`.
+        //
+        // Unfortunately setting `instanceProfileName` to ecsInstanceRole means that cloud formation can not
+        // re-deploy the instance role, as it can't generate a different name to cycle between them. For this
+        // reason we do not specify `instanceProfileName`, and we create a custom infrastructure role that
+        // uses the AmazonECSInfrastructureRolePolicyForManagedInstances managed policy and explicitly scopes
+        // `iam:PassRole` to EC2 instances.
+        //
+        // To read more {@link https://docs.aws.amazon.com/AmazonECS/latest/developerguide/managed-instances-instance-profile.html}
+        const ecsInstanceRole = new GuECSManagedInstanceRoleExperimental(scope, "ECSManagedInstancesRole", {
+          app,
+          cluster: cluster,
+        });
 
-      // Needs to be custom to allow for the instance profile not having the standard `instanceProfileName`
-      // set to ecsInstanceRole. See long comment above
-      const infrastructureRole = new Role(scope, "ECSInfrastructureRole", {
-        managedPolicies: [ecsInfrastructurePolicy],
-        assumedBy: ServicePrincipal.fromStaticServicePrincipleName("ecs.amazonaws.com"),
-        inlinePolicies: {
-          PassInstanceRoleToEC2: new PolicyDocument({
-            statements: [
-              new PolicyStatement({
-                effect: Effect.ALLOW,
-                actions: ["iam:PassRole"],
-                resources: [ecsInstanceRole.roleArn],
-                conditions: {
-                  StringLike: {
-                    "iam:PassedToService": "ec2.*",
-                  },
-                },
-              }),
-            ],
-          }),
-        },
-      });
+        const instanceProfile = new InstanceProfile(scope, AppIdentity.addAppToStringEnd(props, "ECSInstanceProfile"), {
+          role: ecsInstanceRole,
+        });
 
-      const activeCapacityProvider = new ManagedInstancesCapacityProvider(
-        scope,
-        `${managedInstancesCapacityProviders.activeProvider.versionName}ManagedInstancesCapacityProvider`,
-        {
-          subnets: privateSubnets,
-          securityGroups: [httpsEgressSecurityGroup],
-          ec2InstanceProfile: instanceProfile,
-          infrastructureRole,
-          instanceRequirements:
-            managedInstancesCapacityProviders.activeProvider.instanceRequirements ??
-            defaultManagedInstanceRequirements(memoryLimitMiB, cpu),
-          propagateTags: PropagateManagedInstancesTags.CAPACITY_PROVIDER,
-        },
-      );
-      cluster.addManagedInstancesCapacityProvider(activeCapacityProvider);
-
-      // We need to make sure that the permissions for the managed instances allow for
-      // communication with the AWS ECS control plane during DELETE operations. Without these dependencies,
-      // the managed instances lose the ability to communicate with Amazon ECS before an ECS Service has
-      // been deleted. This can cause the deployment to take a long time and sometimes
-      // cause the cloud formation deployment to break since the tasks in a service are never
-      // reported as stopped.
-      activeCapacityProvider.node.addDependency(instanceProfile);
-      instanceProfile.node.addDependency(ecsInstanceRole.ecsInstanceRolePolicy);
-      instanceProfile.node.addDependency(ecsInstanceRole);
-
-      if (ecsProps.managedInstancesCapacityProviders.retainedProvider) {
-        const retainedCapacityProvider = new ManagedInstancesCapacityProvider(
+        const ecsInfrastructurePolicy = ManagedPolicy.fromManagedPolicyArn(
           scope,
-          `${managedInstancesCapacityProviders.retainedProvider?.versionName}ManagedInstancesCapacityProvider`,
+          AppIdentity.addAppToStringEnd(props, "ECSInfrastructurePolicy"),
+          "arn:aws:iam::aws:policy/AmazonECSInfrastructureRolePolicyForManagedInstances",
+        );
+
+        // Needs to be custom to allow for the instance profile not having the standard `instanceProfileName`
+        // set to ecsInstanceRole. See long comment above
+        const infrastructureRole = new Role(scope, AppIdentity.addAppToStringEnd(props, "ECSInfrastructureRole"), {
+          managedPolicies: [ecsInfrastructurePolicy],
+          assumedBy: ServicePrincipal.fromStaticServicePrincipleName("ecs.amazonaws.com"),
+          inlinePolicies: {
+            PassInstanceRoleToEC2: new PolicyDocument({
+              statements: [
+                new PolicyStatement({
+                  effect: Effect.ALLOW,
+                  actions: ["iam:PassRole"],
+                  resources: [ecsInstanceRole.roleArn],
+                  conditions: {
+                    StringLike: {
+                      "iam:PassedToService": "ec2.*",
+                    },
+                  },
+                }),
+              ],
+            }),
+          },
+        });
+
+        activeCapacityProvider = new ManagedInstancesCapacityProvider(
+          scope,
+          AppIdentity.addAppToStringEnd(
+            props,
+            `${capacityProviderProps.activeProvider.versionName}ManagedInstancesCapacityProvider`,
+          ),
           {
             subnets: privateSubnets,
             securityGroups: [httpsEgressSecurityGroup],
             ec2InstanceProfile: instanceProfile,
             infrastructureRole,
             instanceRequirements:
-              ecsProps.managedInstancesCapacityProviders.retainedProvider.instanceRequirements ??
+              capacityProviderProps.activeProvider.instanceRequirements ??
               defaultManagedInstanceRequirements(memoryLimitMiB, cpu),
             propagateTags: PropagateManagedInstancesTags.CAPACITY_PROVIDER,
           },
         );
-        // The provider still needs to be associated with the cluster until its deleted
-        // We no longer link it to the ECS service though; this means that a deployment which introduces a new capacity
-        // provider will not place any tasks on this 'retained' provider
-        cluster.addManagedInstancesCapacityProvider(retainedCapacityProvider);
-        // We keep the tags/dependencies for a retained provider to reduce noise in the snapshot diff for changes
-        // which introduce new providers.
-        retainedCapacityProvider.node.addDependency(instanceProfile);
-        AppIdentity.taggedConstruct(props, retainedCapacityProvider);
-      }
+        cluster.addManagedInstancesCapacityProvider(activeCapacityProvider);
 
-      const taskDefinition = this.createManagedInstanceTaskDefinition(scope, cpu, memoryLimitMiB);
+        // We need to make sure that the permissions for the managed instances allow for
+        // communication with the AWS ECS control plane during DELETE operations. Without these dependencies,
+        // the managed instances lose the ability to communicate with Amazon ECS before an ECS Service has
+        // been deleted. This can cause the deployment to take a long time and sometimes
+        // cause the cloud formation deployment to break since the tasks in a service are never
+        // reported as stopped.
+        activeCapacityProvider.node.addDependency(instanceProfile);
+        instanceProfile.node.addDependency(ecsInstanceRole.ecsInstanceRolePolicy);
+        instanceProfile.node.addDependency(ecsInstanceRole);
+
+        if (capacityProviderProps.retainedProvider) {
+          const retainedCapacityProvider = new ManagedInstancesCapacityProvider(
+            scope,
+            AppIdentity.addAppToStringEnd(
+              props,
+              `${capacityProviderProps.retainedProvider.versionName}ManagedInstancesCapacityProvider`,
+            ),
+            {
+              subnets: privateSubnets,
+              securityGroups: [httpsEgressSecurityGroup],
+              ec2InstanceProfile: instanceProfile,
+              infrastructureRole,
+              instanceRequirements:
+                capacityProviderProps.retainedProvider.instanceRequirements ??
+                defaultManagedInstanceRequirements(memoryLimitMiB, cpu),
+              propagateTags: PropagateManagedInstancesTags.CAPACITY_PROVIDER,
+            },
+          );
+          // The provider still needs to be associated with the cluster until its deleted
+          // We no longer link it to the ECS service though; this means that a deployment which introduces a new capacity
+          // provider will not place any tasks on this 'retained' provider
+          cluster.addManagedInstancesCapacityProvider(retainedCapacityProvider);
+          // We keep the tags/dependencies for a retained provider to reduce noise in the snapshot diff for changes
+          // which introduce new providers.
+          retainedCapacityProvider.node.addDependency(instanceProfile);
+          AppIdentity.taggedConstruct(props, retainedCapacityProvider);
+        }
+      }
+      this.capacityProvider = activeCapacityProvider;
+
+      const taskDefinition = this.createManagedInstanceTaskDefinition(
+        scope,
+        cpu,
+        memoryLimitMiB,
+        AppIdentity.addAppToStringEnd(props, "EcsTaskDefinition"),
+      );
 
       const appContainer = taskDefinition.addContainer(app, {
         image,
@@ -983,7 +1048,7 @@ export class GuLoadBalancedAppExperimental extends Construct {
       //
       // AWS CDK docs use FargateService in their example of a managed instances capacity provider:
       // https://docs.aws.amazon.com/cdk/api/v2/docs/aws-cdk-lib.aws_ecs.ManagedInstancesCapacityProvider.html
-      const ecsService = new FargateService(scope, "EcsService", {
+      const ecsService = new FargateService(scope, AppIdentity.addAppToStringEnd(props, "EcsService"), {
         cluster,
         taskDefinition,
         vpcSubnets: { subnets: privateSubnets },
@@ -1075,7 +1140,7 @@ export class GuLoadBalancedAppExperimental extends Construct {
       if (s3Config) {
         const normalizedPrefix = s3Config.path.endsWith("/") ? s3Config.path : `${s3Config.path}/`;
         const bucketArn = GuS3Bucket.fromBucketName(this, "ConfigBucket", s3Config.bucket).bucketArn;
-        const role = new Role(scope, `S3FilesRole`, {
+        const role = new Role(scope, AppIdentity.addAppToStringEnd(props, "S3FilesRole"), {
           assumedBy: new ServicePrincipal("elasticfilesystem.amazonaws.com").withConditions({
             StringEquals: {
               "aws:SourceAccount": scope.account,
@@ -1151,7 +1216,7 @@ export class GuLoadBalancedAppExperimental extends Construct {
           }),
         );
 
-        const fileSystem = new CfnFileSystem(scope, `S3FilesFileSystem`, {
+        const fileSystem = new CfnFileSystem(scope, AppIdentity.addAppToStringEnd(props, "S3FilesFileSystem"), {
           bucket: bucketArn,
           prefix: normalizedPrefix,
           roleArn: role.roleArn,
@@ -1172,7 +1237,7 @@ export class GuLoadBalancedAppExperimental extends Construct {
           ],
           egresses: [],
         });
-        new CfnSecurityGroupEgress(scope, "S3FilesTaskEgress", {
+        new CfnSecurityGroupEgress(scope, AppIdentity.addAppToStringEnd(props, "S3FilesTaskEgress"), {
           groupId: httpsEgressSecurityGroup.securityGroupId,
           destinationSecurityGroupId: mountTargetSecurityGroup.securityGroupId,
           ipProtocol: "tcp",
@@ -1183,7 +1248,7 @@ export class GuLoadBalancedAppExperimental extends Construct {
 
         const mountTargets = privateSubnets.map(
           (subnet, index) =>
-            new CfnMountTarget(scope, `S3FilesMountTarget${index}`, {
+            new CfnMountTarget(scope, AppIdentity.addAppToStringEnd(props, `S3FilesMountTarget${index}`), {
               fileSystemId: fileSystem.attrFileSystemId,
               subnetId: subnet.subnetId,
               securityGroups: [mountTargetSecurityGroup.securityGroupId],
@@ -1264,11 +1329,14 @@ export class GuLoadBalancedAppExperimental extends Construct {
         ecs: ecsTargetGroup,
       };
 
-      // Specifically apply App tag to resources.
-      // Other resources obtain this tag by extending `GuAppAwareConstruct`.
-      [activeCapacityProvider, cluster, taskDefinition, ecsService].forEach((_) =>
-        AppIdentity.taggedConstruct(props, _),
-      );
+      // Specifically apply App tag to resources created by this pattern.
+      // Shared resources keep their own tags; others inherit them via `GuAppAwareConstruct`.
+      [
+        ...(!ecsProps.capacityProvider ? [activeCapacityProvider] : []),
+        ...(!ecsProps.cluster ? [cluster] : []),
+        taskDefinition,
+        ecsService,
+      ].forEach((_) => AppIdentity.taggedConstruct(props, _));
     }
 
     // Set up the load balancer and listener components
@@ -1505,10 +1573,15 @@ export class GuLoadBalancedAppExperimental extends Construct {
    * @param cpu - {@link TaskDefinitionProps#memoryMiB}
    * @param memoryLimitMiB - {@link TaskDefinitionProps#memoryLimitMiB}
    */
-  private createManagedInstanceTaskDefinition(scope: Construct, cpu: number, memoryLimitMiB: number): TaskDefinition {
+  private createManagedInstanceTaskDefinition(
+    scope: Construct,
+    cpu: number,
+    memoryLimitMiB: number,
+    id: string,
+  ): TaskDefinition {
     // TODO: If you specify too high minimum memory/cpu then the cloud formation deployment will fail.
     // Can we add some validation to ensure the task size can resolve to at least 1 instance? Helps surface issues earlier.
-    return new TaskDefinition(scope, "EcsTaskDefinition", {
+    return new TaskDefinition(scope, id, {
       compatibility: Compatibility.MANAGED_INSTANCES,
       networkMode: NetworkMode.AWS_VPC,
       memoryMiB: memoryLimitMiB.toString(),
