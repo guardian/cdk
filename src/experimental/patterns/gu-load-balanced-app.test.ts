@@ -17,6 +17,7 @@ import {
   UserData,
   Vpc,
 } from "aws-cdk-lib/aws-ec2";
+import { Cluster } from "aws-cdk-lib/aws-ecs";
 import type { CfnLoadBalancer } from "aws-cdk-lib/aws-elasticloadbalancingv2";
 import { AccessScope, MetadataKeys } from "../../constants";
 import { GuUserData } from "../../constructs/autoscaling";
@@ -3025,6 +3026,172 @@ describe("the GuLoadBalancedAppExperimental pattern should support s3 sync for E
     template.resourceCountIs("AWS::ECS::Service", 2);
     template.resourceCountIs("AWS::ElasticLoadBalancingV2::LoadBalancer", 2);
     template.resourceCountIs("AWS::ECS::TaskDefinition", 2);
+  });
+
+  it("should allow multiple ECS apps to share a Cluster and ManagedInstancesCapacityProvider", function () {
+    const stack = simpleGuStackForTesting({ env: { region: "eu-west-1" } });
+
+    const firstApp = new GuLoadBalancedAppExperimental(stack, {
+      applicationPort: 9000,
+      app: "first-app",
+      access: { scope: AccessScope.PUBLIC },
+      monitoringConfiguration: { noMonitoring: true },
+      ecsProps: {
+        imageIdentifier: "sha256:abc123",
+        repositoryName: "guardian/test/first-app",
+        cpu: 512,
+        memoryLimitMiB: 1024,
+        scaling: { minimumTasks: 1, maximumTasks: 2 },
+        managedInstancesCapacityProviders: {
+          activeProvider: { versionName: "v1" },
+        },
+      },
+    });
+
+    new GuLoadBalancedAppExperimental(stack, {
+      applicationPort: 9000,
+      app: "second-app",
+      access: { scope: AccessScope.PUBLIC },
+      monitoringConfiguration: { noMonitoring: true },
+      ecsProps: {
+        imageIdentifier: "sha256:def456",
+        repositoryName: "guardian/test/second-app",
+        cpu: 512,
+        memoryLimitMiB: 1024,
+        scaling: { minimumTasks: 1, maximumTasks: 2 },
+        cluster: firstApp.ecsCluster,
+        capacityProvider: firstApp.capacityProvider,
+      },
+    });
+
+    const template = Template.fromStack(stack);
+    template.resourceCountIs("AWS::ECS::Cluster", 1);
+    template.resourceCountIs("AWS::ECS::CapacityProvider", 1);
+    template.resourceCountIs("AWS::IAM::InstanceProfile", 1);
+    template.resourceCountIs("AWS::ECS::Service", 2);
+    template.resourceCountIs("AWS::ECS::TaskDefinition", 2);
+
+    const clusterId = Object.keys(template.findResources("AWS::ECS::Cluster"))[0]!;
+    const capacityProviderId = Object.keys(template.findResources("AWS::ECS::CapacityProvider"))[0]!;
+
+    template.hasResourceProperties("AWS::ECS::Cluster", {
+      Tags: Match.arrayWith([{ Key: "App", Value: "first-app" }]),
+    });
+    template.hasResourceProperties("AWS::ECS::CapacityProvider", {
+      Tags: Match.arrayWith([{ Key: "App", Value: "first-app" }]),
+    });
+
+    template.allResourcesProperties("AWS::ECS::Service", {
+      Cluster: { Ref: clusterId },
+      CapacityProviderStrategy: [{ CapacityProvider: { Ref: capacityProviderId }, Weight: 1 }],
+    });
+  });
+
+  it("should throw when ecsProps.capacityProvider is provided without ecsProps.cluster", function () {
+    const stack = simpleGuStackForTesting({ env: { region: "eu-west-1" } });
+    const firstApp = new GuLoadBalancedAppExperimental(stack, {
+      applicationPort: 9000,
+      app: "first-app",
+      access: { scope: AccessScope.PUBLIC },
+      monitoringConfiguration: { noMonitoring: true },
+      ecsProps: {
+        imageIdentifier: "sha256:abc123",
+        repositoryName: "guardian/test/first-app",
+        cpu: 512,
+        memoryLimitMiB: 1024,
+        scaling: { minimumTasks: 1, maximumTasks: 2 },
+        managedInstancesCapacityProviders: {
+          activeProvider: { versionName: "v1" },
+        },
+      },
+    });
+
+    expect(
+      () =>
+        new GuLoadBalancedAppExperimental(stack, {
+          applicationPort: 9000,
+          app: "second-app",
+          access: { scope: AccessScope.PUBLIC },
+          monitoringConfiguration: { noMonitoring: true },
+          ecsProps: {
+            imageIdentifier: "sha256:def456",
+            repositoryName: "guardian/test/second-app",
+            cpu: 512,
+            memoryLimitMiB: 1024,
+            scaling: { minimumTasks: 1, maximumTasks: 2 },
+            capacityProvider: firstApp.capacityProvider,
+          },
+        }),
+    ).toThrow("Invalid configuration: ecsProps.capacityProvider requires ecsProps.cluster to be provided.");
+  });
+
+  it("should throw when neither capacityProvider nor managedInstancesCapacityProviders is provided", function () {
+    const stack = simpleGuStackForTesting({ env: { region: "eu-west-1" } });
+    const cluster = new Cluster(stack, "SharedCluster");
+
+    expect(
+      () =>
+        new GuLoadBalancedAppExperimental(stack, {
+          applicationPort: 9000,
+          app: "second-app",
+          access: { scope: AccessScope.PUBLIC },
+          monitoringConfiguration: { noMonitoring: true },
+          ecsProps: {
+            imageIdentifier: "sha256:def456",
+            repositoryName: "guardian/test/second-app",
+            cpu: 512,
+            memoryLimitMiB: 1024,
+            scaling: { minimumTasks: 1, maximumTasks: 2 },
+            cluster,
+          },
+        }),
+    ).toThrow(
+      "Invalid configuration: either ecsProps.capacityProvider or ecsProps.managedInstancesCapacityProviders must be provided.",
+    );
+  });
+
+  it("should throw when both capacityProvider and managedInstancesCapacityProviders are provided", function () {
+    const stack = simpleGuStackForTesting({ env: { region: "eu-west-1" } });
+    const firstApp = new GuLoadBalancedAppExperimental(stack, {
+      applicationPort: 9000,
+      app: "first-app",
+      access: { scope: AccessScope.PUBLIC },
+      monitoringConfiguration: { noMonitoring: true },
+      ecsProps: {
+        imageIdentifier: "sha256:abc123",
+        repositoryName: "guardian/test/first-app",
+        cpu: 512,
+        memoryLimitMiB: 1024,
+        scaling: { minimumTasks: 1, maximumTasks: 2 },
+        managedInstancesCapacityProviders: {
+          activeProvider: { versionName: "v1" },
+        },
+      },
+    });
+
+    expect(
+      () =>
+        new GuLoadBalancedAppExperimental(stack, {
+          applicationPort: 9000,
+          app: "second-app",
+          access: { scope: AccessScope.PUBLIC },
+          monitoringConfiguration: { noMonitoring: true },
+          ecsProps: {
+            imageIdentifier: "sha256:def456",
+            repositoryName: "guardian/test/second-app",
+            cpu: 512,
+            memoryLimitMiB: 1024,
+            scaling: { minimumTasks: 1, maximumTasks: 2 },
+            cluster: firstApp.ecsCluster,
+            capacityProvider: firstApp.capacityProvider,
+            managedInstancesCapacityProviders: {
+              activeProvider: { versionName: "v1" },
+            },
+          },
+        }),
+    ).toThrow(
+      "Invalid configuration: provide either ecsProps.capacityProvider or ecsProps.managedInstancesCapacityProviders, not both.",
+    );
   });
 });
 
