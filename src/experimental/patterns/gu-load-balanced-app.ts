@@ -242,14 +242,6 @@ export function getDefaultS3ConfigMount(scope: GuStack, props: AppIdentity): GuS
 
 export interface GuLoadBalancedAppExperimentalProps extends AppIdentity {
   /**
-   * Whether stack-attached construct IDs are scoped to the `stack` or the `app`.
-   *
-   * Use `"stack"` for existing deployments to avoid recreating resources due to changed
-   * CloudFormation logical IDs. Use `"app"` for new deployments or when placing multiple
-   * `GuLoadBalancedAppExperimental` instances within the same stack.
-   */
-  constructIdScope: "stack" | "app";
-  /**
    * Network access restrictions for your load balancer.
    *
    * Note, this merely provides defence in depth; you should NOT rely on network access restrictions alone for
@@ -605,7 +597,6 @@ export class GuLoadBalancedAppExperimental extends Construct {
       app,
       applicationPort,
       certificateProps,
-      constructIdScope,
       monitoringConfiguration,
       vpc = GuVpc.fromIdParameter(scope, AppIdentity.addAppToStringEnd({ app }, "VPC")),
       publicSubnets = GuVpc.subnetsFromParameter(scope, { type: SubnetType.PUBLIC, app }),
@@ -617,7 +608,6 @@ export class GuLoadBalancedAppExperimental extends Construct {
       additionalApplicationSecurityGroups = [],
       additionalPolicies = [],
     } = props;
-    const scopedId = (id: string) => (constructIdScope === "app" ? AppIdentity.addAppToStringEnd(props, id) : id);
     const privateSubnets =
       props.privateSubnets ??
       (ecsProps?.s3Config
@@ -877,19 +867,19 @@ export class GuLoadBalancedAppExperimental extends Construct {
         cluster: cluster,
       });
 
-      const instanceProfile = new InstanceProfile(scope, scopedId("ECSInstanceProfile"), {
+      const instanceProfile = new InstanceProfile(scope, AppIdentity.addAppToStringEnd(props, "ECSInstanceProfile"), {
         role: ecsInstanceRole,
       });
 
       const ecsInfrastructurePolicy = ManagedPolicy.fromManagedPolicyArn(
         scope,
-        scopedId("ECSInfrastructurePolicy"),
+        AppIdentity.addAppToStringEnd(props, "ECSInfrastructurePolicy"),
         "arn:aws:iam::aws:policy/AmazonECSInfrastructureRolePolicyForManagedInstances",
       );
 
       // Needs to be custom to allow for the instance profile not having the standard `instanceProfileName`
       // set to ecsInstanceRole. See long comment above
-      const infrastructureRole = new Role(scope, scopedId("ECSInfrastructureRole"), {
+      const infrastructureRole = new Role(scope, AppIdentity.addAppToStringEnd(props, "ECSInfrastructureRole"), {
         managedPolicies: [ecsInfrastructurePolicy],
         assumedBy: ServicePrincipal.fromStaticServicePrincipleName("ecs.amazonaws.com"),
         inlinePolicies: {
@@ -912,7 +902,10 @@ export class GuLoadBalancedAppExperimental extends Construct {
 
       const activeCapacityProvider = new ManagedInstancesCapacityProvider(
         scope,
-        scopedId(`${managedInstancesCapacityProviders.activeProvider.versionName}ManagedInstancesCapacityProvider`),
+        AppIdentity.addAppToStringEnd(
+          props,
+          `${managedInstancesCapacityProviders.activeProvider.versionName}ManagedInstancesCapacityProvider`,
+        ),
         {
           subnets: privateSubnets,
           securityGroups: [httpsEgressSecurityGroup],
@@ -939,7 +932,8 @@ export class GuLoadBalancedAppExperimental extends Construct {
       if (ecsProps.managedInstancesCapacityProviders.retainedProvider) {
         const retainedCapacityProvider = new ManagedInstancesCapacityProvider(
           scope,
-          scopedId(
+          AppIdentity.addAppToStringEnd(
+            props,
             `${managedInstancesCapacityProviders.retainedProvider?.versionName}ManagedInstancesCapacityProvider`,
           ),
           {
@@ -967,7 +961,7 @@ export class GuLoadBalancedAppExperimental extends Construct {
         scope,
         cpu,
         memoryLimitMiB,
-        scopedId("EcsTaskDefinition"),
+        AppIdentity.addAppToStringEnd(props, "EcsTaskDefinition"),
       );
 
       const appContainer = taskDefinition.addContainer(app, {
@@ -1002,7 +996,7 @@ export class GuLoadBalancedAppExperimental extends Construct {
       //
       // AWS CDK docs use FargateService in their example of a managed instances capacity provider:
       // https://docs.aws.amazon.com/cdk/api/v2/docs/aws-cdk-lib.aws_ecs.ManagedInstancesCapacityProvider.html
-      const ecsService = new FargateService(scope, scopedId("EcsService"), {
+      const ecsService = new FargateService(scope, AppIdentity.addAppToStringEnd(props, "EcsService"), {
         cluster,
         taskDefinition,
         vpcSubnets: { subnets: privateSubnets },
@@ -1094,7 +1088,7 @@ export class GuLoadBalancedAppExperimental extends Construct {
       if (s3Config) {
         const normalizedPrefix = s3Config.path.endsWith("/") ? s3Config.path : `${s3Config.path}/`;
         const bucketArn = GuS3Bucket.fromBucketName(this, "ConfigBucket", s3Config.bucket).bucketArn;
-        const role = new Role(scope, scopedId("S3FilesRole"), {
+        const role = new Role(scope, AppIdentity.addAppToStringEnd(props, "S3FilesRole"), {
           assumedBy: new ServicePrincipal("elasticfilesystem.amazonaws.com").withConditions({
             StringEquals: {
               "aws:SourceAccount": scope.account,
@@ -1170,7 +1164,7 @@ export class GuLoadBalancedAppExperimental extends Construct {
           }),
         );
 
-        const fileSystem = new CfnFileSystem(scope, scopedId("S3FilesFileSystem"), {
+        const fileSystem = new CfnFileSystem(scope, AppIdentity.addAppToStringEnd(props, "S3FilesFileSystem"), {
           bucket: bucketArn,
           prefix: normalizedPrefix,
           roleArn: role.roleArn,
@@ -1191,7 +1185,7 @@ export class GuLoadBalancedAppExperimental extends Construct {
           ],
           egresses: [],
         });
-        new CfnSecurityGroupEgress(scope, scopedId("S3FilesTaskEgress"), {
+        new CfnSecurityGroupEgress(scope, AppIdentity.addAppToStringEnd(props, "S3FilesTaskEgress"), {
           groupId: httpsEgressSecurityGroup.securityGroupId,
           destinationSecurityGroupId: mountTargetSecurityGroup.securityGroupId,
           ipProtocol: "tcp",
@@ -1202,7 +1196,7 @@ export class GuLoadBalancedAppExperimental extends Construct {
 
         const mountTargets = privateSubnets.map(
           (subnet, index) =>
-            new CfnMountTarget(scope, scopedId(`S3FilesMountTarget${index}`), {
+            new CfnMountTarget(scope, AppIdentity.addAppToStringEnd(props, `S3FilesMountTarget${index}`), {
               fileSystemId: fileSystem.attrFileSystemId,
               subnetId: subnet.subnetId,
               securityGroups: [mountTargetSecurityGroup.securityGroupId],
