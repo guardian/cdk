@@ -191,7 +191,7 @@ describe("the GuLoadBalancedAppExperimental pattern should support new ECS and h
           FromPort: 2049,
           IpProtocol: "tcp",
           SourceSecurityGroupId: {
-            "Fn::GetAtt": [Match.stringLikeRegexp("^GuHttpsEgressSecurityGroup"), "GroupId"],
+            "Fn::GetAtt": [Match.stringLikeRegexp("^S3FilesClientSecurityGroup"), "GroupId"],
           },
           ToPort: 2049,
         }),
@@ -3230,22 +3230,22 @@ describe("the GuLoadBalancedAppExperimental pattern should support s3 sync for E
     const s3EgressRules = Object.values(template.findResources("AWS::EC2::SecurityGroupEgress")).filter((rule) =>
       JSON.stringify(rule).includes("2049"),
     );
-    expect(s3EgressRules).toHaveLength(2);
+    expect(s3EgressRules).toHaveLength(1);
+
+    const s3IngressRules = Object.values(template.findResources("AWS::EC2::SecurityGroupIngress")).filter((rule) =>
+      JSON.stringify(rule).includes("2049"),
+    );
+    expect(s3IngressRules).toHaveLength(0);
 
     const fileSystemRoles = Object.values(template.findResources("AWS::IAM::Role")).filter((role) =>
       JSON.stringify(role).includes("elasticfilesystem.amazonaws.com"),
     );
     expect(fileSystemRoles).toHaveLength(1);
 
-    const mountTargetSgs = Object.values(template.findResources("AWS::EC2::SecurityGroup")).filter((sg) =>
+    const s3FilesSgs = Object.values(template.findResources("AWS::EC2::SecurityGroup")).filter((sg) =>
       JSON.stringify(sg).includes("s3files"),
     );
-    expect(mountTargetSgs).toHaveLength(1);
-
-    const s3IngressRules = Object.values(template.findResources("AWS::EC2::SecurityGroupIngress")).filter((rule) =>
-      JSON.stringify(rule).includes("2049"),
-    );
-    expect(s3IngressRules).toHaveLength(1);
+    expect(s3FilesSgs).toHaveLength(2);
   });
 
   it("should create separate S3 Files mounts when paths differ", function () {

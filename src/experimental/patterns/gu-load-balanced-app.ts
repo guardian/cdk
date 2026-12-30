@@ -542,6 +542,7 @@ interface TargetGroups {
 
 interface SharedS3FilesMount {
   fileSystem: CfnFileSystem;
+  clientSecurityGroup: GuSecurityGroup;
   mountTargetSecurityGroup: GuSecurityGroup;
   mountTargets: CfnMountTarget[];
 }
@@ -1164,13 +1165,7 @@ export class GuLoadBalancedAppExperimental extends Construct {
         }
 
         let sharedMount = stackMounts.get(s3MountKey);
-        if (sharedMount) {
-          sharedMount.mountTargetSecurityGroup.addIngressRule(
-            httpsEgressSecurityGroup,
-            Port.tcp(2049),
-            `Allow ECS tasks for ${app} to mount S3 Files`,
-          );
-        } else {
+        if (!sharedMount) {
           const role = new Role(scope, AppIdentity.addAppToStringEnd(props, "S3FilesRole"), {
             assumedBy: new ServicePrincipal("elasticfilesystem.amazonaws.com").withConditions({
               StringEquals: {
@@ -1255,18 +1250,34 @@ export class GuLoadBalancedAppExperimental extends Construct {
           // Referencing the role ARN alone does not wait for its separately provisioned policy.
           fileSystem.node.addDependency(role);
 
+          const clientSecurityGroup = new GuSecurityGroup(scope, "S3FilesClientSecurityGroup", {
+            app: `${app}-s3files`,
+            vpc,
+            allowAllOutbound: false,
+            description: "Allow ECS tasks sharing this mount to connect to S3 Files",
+          });
+
           const mountTargetSecurityGroup = new GuSecurityGroup(scope, "S3FilesMountTargetSecurityGroup", {
             app: `${app}-s3files`,
             vpc,
             allowAllOutbound: false,
             ingresses: [
               {
-                range: Peer.securityGroupId(httpsEgressSecurityGroup.securityGroupId),
+                range: Peer.securityGroupId(clientSecurityGroup.securityGroupId),
                 port: Port.tcp(2049),
                 description: "Allow ECS tasks to mount S3 Files",
               },
             ],
             egresses: [],
+          });
+
+          new CfnSecurityGroupEgress(scope, AppIdentity.addAppToStringEnd(props, "S3FilesTaskEgress"), {
+            groupId: clientSecurityGroup.securityGroupId,
+            destinationSecurityGroupId: mountTargetSecurityGroup.securityGroupId,
+            ipProtocol: "tcp",
+            fromPort: 2049, // Network file system (NFS) port
+            toPort: 2049,
+            description: "Allow NFS traffic to S3 Files mount targets",
           });
 
           const mountTargets = privateSubnets.map(
@@ -1278,19 +1289,12 @@ export class GuLoadBalancedAppExperimental extends Construct {
               }),
           );
 
-          sharedMount = { fileSystem, mountTargetSecurityGroup, mountTargets };
+          sharedMount = { fileSystem, clientSecurityGroup, mountTargetSecurityGroup, mountTargets };
           stackMounts.set(s3MountKey, sharedMount);
         }
 
-        const { fileSystem, mountTargetSecurityGroup, mountTargets } = sharedMount;
-        new CfnSecurityGroupEgress(scope, AppIdentity.addAppToStringEnd(props, "S3FilesTaskEgress"), {
-          groupId: httpsEgressSecurityGroup.securityGroupId,
-          destinationSecurityGroupId: mountTargetSecurityGroup.securityGroupId,
-          ipProtocol: "tcp",
-          fromPort: 2049, // Network file system (NFS) port
-          toPort: 2049,
-          description: "Allow NFS traffic to S3 Files mount targets",
-        });
+        const { fileSystem, clientSecurityGroup, mountTargets } = sharedMount;
+        ecsService.connections.addSecurityGroup(clientSecurityGroup);
         ecsService.node.addDependency(...mountTargets);
 
         taskDefinition.addToTaskRolePolicy(
