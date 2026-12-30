@@ -1,3 +1,5 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
 import { App } from "aws-cdk-lib";
 import { Template } from "aws-cdk-lib/assertions";
 import { acknowledgeEmptyTemplate, acknowledgeUnusedParameters } from "../../../utils/test/validations";
@@ -20,7 +22,7 @@ describe("GuDistributionBucketParameter", () => {
     acknowledgeEmptyTemplate(stack1);
     acknowledgeEmptyTemplate(stack2);
 
-    expect(stack1Param).not.toEqual(stack2Param);
+    assert.notEqual(stack1Param, stack2Param);
 
     // make doubly sure the two stacks can be synthesised
     Template.fromStack(stack1).toJSON();

@@ -1,10 +1,11 @@
+import { describe, it } from "node:test";
 import { Template } from "aws-cdk-lib/assertions";
 import { GuTemplate, simpleGuStackForTesting } from "../../../utils/test";
 import { GuGetS3ObjectsPolicy } from "../policies";
 import { GitHubOidcProvider, GuGithubActionsRole } from "./github-actions";
 
 describe("The GitHubActionsRole construct", () => {
-  it("should create the correct resources with minimal config", () => {
+  it("should create the correct resources with minimal config", (t) => {
     const stack = simpleGuStackForTesting();
     new GuGithubActionsRole(stack, {
       policies: [
@@ -14,7 +15,7 @@ describe("The GitHubActionsRole construct", () => {
       ],
     });
 
-    expect(Template.fromStack(stack).toJSON()).toMatchSnapshot();
+    t.assert.snapshot(Template.fromStack(stack).toJSON());
   });
 
   it("should be possible to limit which repositories can assume the role", () => {

@@ -1,3 +1,5 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
 import { Stack } from "aws-cdk-lib";
 import { Template } from "aws-cdk-lib/assertions";
 import { Peer, Port, Vpc } from "aws-cdk-lib/aws-ec2";
@@ -89,13 +91,16 @@ describe("The GuSecurityGroup class", () => {
   it("should not allow an ingress rule for port 22", () => {
     const stack = simpleGuStackForTesting();
 
-    expect(() => {
-      new GuSecurityGroup(stack, "TestSecurityGroup", {
-        vpc,
-        ingresses: [{ range: Peer.anyIpv4(), description: "SSH access", port: 22 }],
-        app: "testing",
-      });
-    }).toThrow(new Error("An ingress rule on port 22 is not allowed. Prefer to setup SSH via SSM."));
+    assert.throws(
+      () => {
+        new GuSecurityGroup(stack, "TestSecurityGroup", {
+          vpc,
+          ingresses: [{ range: Peer.anyIpv4(), description: "SSH access", port: 22 }],
+          app: "testing",
+        });
+      },
+      { message: "An ingress rule on port 22 is not allowed. Prefer to setup SSH via SSM." },
+    );
   });
 });
 

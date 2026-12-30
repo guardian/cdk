@@ -1,3 +1,4 @@
+import { describe, it } from "node:test";
 import { Template } from "aws-cdk-lib/assertions";
 import { Cluster } from "aws-cdk-lib/aws-ecs";
 import { attachPolicyToTestRole, simpleGuStackForTesting } from "../../../utils/test";

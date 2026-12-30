@@ -1,3 +1,5 @@
+import assert from "node:assert/strict";
+import { describe, it, test } from "node:test";
 import { Duration, Stack } from "aws-cdk-lib";
 import { Template } from "aws-cdk-lib/assertions";
 import { Vpc } from "aws-cdk-lib/aws-ec2";
@@ -102,15 +104,18 @@ describe("The GuApplicationTargetGroup class", () => {
   test("An illegal healthcheck is flagged", () => {
     const stack = simpleGuStackForTesting();
 
-    expect(() => {
-      new GuApplicationTargetGroup(stack, "TargetGroup", {
-        ...app,
-        vpc,
-        healthCheck: {
-          interval: Duration.seconds(10),
-          timeout: Duration.seconds(10),
-        },
-      });
-    }).toThrow(new Error("Illegal healthcheck configuration: timeout (10) must be lower than interval (10)"));
+    assert.throws(
+      () => {
+        new GuApplicationTargetGroup(stack, "TargetGroup", {
+          ...app,
+          vpc,
+          healthCheck: {
+            interval: Duration.seconds(10),
+            timeout: Duration.seconds(10),
+          },
+        });
+      },
+      { message: "Illegal healthcheck configuration: timeout (10) must be lower than interval (10)" },
+    );
   });
 });

@@ -1,3 +1,5 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
 import { Template } from "aws-cdk-lib/assertions";
 import { simpleGuStackForTesting } from "../../utils/test";
 import { GuEmailIdentity } from "./index";
@@ -20,20 +22,26 @@ describe("The GuEmailIdentity construct", () => {
     const stack = simpleGuStackForTesting();
 
     GuEmailIdentity.validDomains.forEach((validDomain, index) => {
-      expect(() => {
+      assert.doesNotThrow(() => {
         new GuEmailIdentity(stack, `MyEmailIdentity-${validDomain}`, {
           domainName: validDomain,
           app: `test-${index}`,
         });
-      }).not.toThrow();
+      });
     });
 
-    expect(() => {
-      new GuEmailIdentity(stack, "MyEmailIdentity", {
-        domainName: "my-service.theguardian.com",
-        app: "test",
-      });
-    }).toThrow("Auto verification is only supported for certain domains. my-service.theguardian.com is not supported.");
+    assert.throws(
+      () => {
+        new GuEmailIdentity(stack, "MyEmailIdentity", {
+          domainName: "my-service.theguardian.com",
+          app: "test",
+        });
+      },
+      {
+        message:
+          "Auto verification is only supported for certain domains. my-service.theguardian.com is not supported.",
+      },
+    );
   });
 
   it("should create DKIM CNAME records as required to verify the EmailIdentity", () => {

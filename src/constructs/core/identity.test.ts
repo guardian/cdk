@@ -1,3 +1,5 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
 import { Stack } from "aws-cdk-lib";
 import { Template } from "aws-cdk-lib/assertions";
 import { Topic } from "aws-cdk-lib/aws-sns";
@@ -7,25 +9,25 @@ describe("AppIdentity.addAppToStringEnd", () => {
   it("should title case the app before suffixing it", () => {
     const actual = AppIdentity.addAppToStringEnd({ app: "myapp" }, "InstanceType");
     const expected = "InstanceTypeMyapp";
-    expect(actual).toEqual(expected);
+    assert.equal(actual, expected);
   });
 
   it("should work with title case input", () => {
     const actual = AppIdentity.addAppToStringEnd({ app: "MyApp" }, "InstanceType");
     const expected = "InstanceTypeMyApp";
-    expect(actual).toEqual(expected);
+    assert.equal(actual, expected);
   });
 
   it("should work with uppercase input", () => {
     const actual = AppIdentity.addAppToStringEnd({ app: "MYAPP" }, "InstanceType");
     const expected = "InstanceTypeMYAPP";
-    expect(actual).toEqual(expected);
+    assert.equal(actual, expected);
   });
 
   it("should handle non-alphanumeric characters (e.g. hyphens)", () => {
     const actual = AppIdentity.addAppToStringEnd({ app: "my-app" }, "InstanceType");
     const expected = "InstanceTypeMyapp";
-    expect(actual).toEqual(expected);
+    assert.equal(actual, expected);
   });
 });
 

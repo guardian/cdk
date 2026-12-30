@@ -1,3 +1,4 @@
+import { describe, it } from "node:test";
 import { Match, Template } from "aws-cdk-lib/assertions";
 import { simpleGuStackForTesting } from "../../../utils/test";
 import { GuArnParameter, GuParameter, GuStringParameter } from "./base";

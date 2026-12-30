@@ -12,5 +12,5 @@
     "outDir": "lib"
   },
   "include": ["src/**/*"],
-  "exclude": ["node_modules", "src/**/*.test.ts", "src/**/__snapshots__/**"]
+  "exclude": ["node_modules", "src/**/*.test.ts", "src/**/*.snapshot"]
 }

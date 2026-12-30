@@ -1,3 +1,5 @@
+import assert from "node:assert/strict";
+import { describe, test } from "node:test";
 import { Template } from "aws-cdk-lib/assertions";
 import { simpleGuStackForTesting } from "../../utils/test";
 import { GuRepository } from "./repository";
@@ -19,8 +21,8 @@ describe("GuRepository", () => {
       Description: "Account ID of the Artifacts account. Useful as some shared resources live here.",
     });
 
-    expect(repository.repositoryName).toBe("guardian/service-catalogue/cloudquery");
-    expect(stack.resolve(repository.repositoryArn)).toStrictEqual({
+    assert.equal(repository.repositoryName, "guardian/service-catalogue/cloudquery");
+    assert.deepEqual(stack.resolve(repository.repositoryArn), {
       "Fn::Join": [
         "",
         [

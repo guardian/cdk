@@ -1,3 +1,4 @@
+import { describe, it } from "node:test";
 import { Duration } from "aws-cdk-lib";
 import { Template } from "aws-cdk-lib/assertions";
 import { Runtime } from "aws-cdk-lib/aws-lambda";
@@ -8,7 +9,7 @@ import { simpleGuStackForTesting } from "../utils/test";
 import { GuApiLambda } from "./api-lambda";
 
 describe("The GuApiLambda pattern", () => {
-  it("should create the correct resources with minimal config", () => {
+  it("should create the correct resources with minimal config", (t) => {
     const stack = simpleGuStackForTesting();
     const noMonitoring: NoMonitoring = { noMonitoring: true };
     new GuApiLambda(stack, "lambda", {
@@ -22,7 +23,7 @@ describe("The GuApiLambda pattern", () => {
         description: "this is a test",
       },
     });
-    expect(Template.fromStack(stack).toJSON()).toMatchSnapshot();
+    t.assert.snapshot(Template.fromStack(stack).toJSON());
   });
 
   it("should create an alarm if monitoring configuration is provided", () => {
@@ -44,7 +45,7 @@ describe("The GuApiLambda pattern", () => {
     Template.fromStack(stack).resourceCountIs("AWS::CloudWatch::Alarm", 1);
   });
 
-  it("should allow us to link a domain name to a LambdaRestApi", () => {
+  it("should allow us to link a domain name to a LambdaRestApi", (t) => {
     const stack = simpleGuStackForTesting();
     const noMonitoring: NoMonitoring = { noMonitoring: true };
     const apiLambda = new GuApiLambda(stack, "lambda", {
@@ -74,7 +75,7 @@ describe("The GuApiLambda pattern", () => {
       domainName: "code.theguardian.com",
       resourceRecord: domain.domainNameAliasDomainName,
     });
-    expect(Template.fromStack(stack).toJSON()).toMatchSnapshot();
+    t.assert.snapshot(Template.fromStack(stack).toJSON());
   });
 
   it("should route requests to $LATEST (i.e. an unpublished version) if the enableVersioning prop is unset", () => {

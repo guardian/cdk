@@ -5,7 +5,13 @@ import customRules from 'eslint-plugin-custom-rules';
 
 export default [
     ...guardian.configs.recommended,
-    ...guardian.configs.jest,
+    {
+        files: ["src/**/*.test.ts"],
+        rules: {
+            // node:test's `describe`, `it`, and `test` return promises that the runner handles
+            "@typescript-eslint/no-floating-promises": "off",
+        },
+    },
     {
         languageOptions: {
             parserOptions: {

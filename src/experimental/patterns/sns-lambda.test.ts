@@ -1,3 +1,4 @@
+import { describe, it } from "node:test";
 import { Template } from "aws-cdk-lib/assertions";
 import { Runtime } from "aws-cdk-lib/aws-lambda";
 import type { NoMonitoring } from "../../constructs/cloudwatch";
@@ -5,7 +6,7 @@ import { GuTemplate, simpleGuStackForTesting } from "../../utils/test";
 import { GuSnsLambdaExperimental } from "./sns-lambda";
 
 describe("The GuSnsLambda pattern", () => {
-  it("should create the correct resources for a new stack with minimal config", () => {
+  it("should create the correct resources for a new stack with minimal config", (t) => {
     const stack = simpleGuStackForTesting();
     const noMonitoring: NoMonitoring = { noMonitoring: true };
     const props = {
@@ -17,7 +18,7 @@ describe("The GuSnsLambda pattern", () => {
       app: "testing",
     };
     new GuSnsLambdaExperimental(stack, "my-lambda-function", props);
-    expect(Template.fromStack(stack).toJSON()).toMatchSnapshot();
+    t.assert.snapshot(Template.fromStack(stack).toJSON());
   });
 
   it("should inherit an existing SNS topic correctly", () => {

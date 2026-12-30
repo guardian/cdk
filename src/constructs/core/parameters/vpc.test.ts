@@ -1,3 +1,4 @@
+import { describe, it } from "node:test";
 import { Template } from "aws-cdk-lib/assertions";
 import { simpleGuStackForTesting } from "../../../utils/test";
 import { GuSubnetListParameter } from "./vpc";

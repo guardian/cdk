@@ -1,3 +1,5 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
 import { Token } from "aws-cdk-lib";
 import { guardianFluentBitConfig, LOGGING_SIDECAR_IMAGE, LOGGING_SIDECAR_IMAGE_DIGEST } from "./logging-sidecar";
 
@@ -7,52 +9,56 @@ describe("guardianFluentBitConfig", () => {
   it("writes the application identity directly into the config", () => {
     const config = guardianFluentBitConfig(identity);
 
-    expect(config).toContain(
-      [
-        "    Add ShippedBy devx-logs",
-        `    Add gu:logging-sidecar ${LOGGING_SIDECAR_IMAGE_DIGEST}`,
-        "    Add stack deploy",
-        "    Add stage PROD",
-        "    Add app amiable",
-        "    Add gu:repo guardian/amiable",
-        "    Add task amiable",
-      ].join("\n"),
+    assert.ok(
+      config.includes(
+        [
+          "    Add ShippedBy devx-logs",
+          `    Add gu:logging-sidecar ${LOGGING_SIDECAR_IMAGE_DIGEST}`,
+          "    Add stack deploy",
+          "    Add stage PROD",
+          "    Add app amiable",
+          "    Add gu:repo guardian/amiable",
+          "    Add task amiable",
+        ].join("\n"),
+      ),
     );
   });
 
   it("identifies the sidecar by the digest of the image it runs", () => {
-    expect(LOGGING_SIDECAR_IMAGE_DIGEST).toMatch(/^sha256:[0-9a-f]{64}$/);
-    expect(LOGGING_SIDECAR_IMAGE.endsWith(`@${LOGGING_SIDECAR_IMAGE_DIGEST}`)).toBe(true);
+    assert.match(LOGGING_SIDECAR_IMAGE_DIGEST, /^sha256:[0-9a-f]{64}$/);
+    assert.equal(LOGGING_SIDECAR_IMAGE.endsWith(`@${LOGGING_SIDECAR_IMAGE_DIGEST}`), true);
   });
 
   it("leaves OUTPUT_PLUGIN as the only environment variable", () => {
     const variables = guardianFluentBitConfig(identity).match(/\$\{[^}]+\}/g);
 
-    expect(variables).toEqual(["${OUTPUT_PLUGIN}"]);
+    assert.deepEqual(variables, ["${OUTPUT_PLUGIN}"]);
   });
 
   it("omits the gu:repo field when the repository is unknown", () => {
     const config = guardianFluentBitConfig({ ...identity, repositoryName: undefined });
 
-    expect(config).not.toContain("gu:repo");
-    expect(config).toContain("    Add app amiable\n    Add task amiable");
+    assert.ok(!config.includes("gu:repo"));
+    assert.ok(config.includes("    Add app amiable\n    Add task amiable"));
   });
 
-  it.each([
+  for (const [label, app] of [
     ["whitespace", "my app"],
     ["a newline", "my\napp"],
     ["an environment variable reference", "${APP}"],
-  ])("rejects values containing %s", (_, app) => {
-    expect(() => guardianFluentBitConfig({ ...identity, app })).toThrow(
-      `The logging sidecar cannot use app "${app}": it must not contain whitespace or "\${".`,
-    );
-  });
+  ] as const) {
+    it(`rejects values containing ${label}`, () => {
+      assert.throws(() => guardianFluentBitConfig({ ...identity, app }), {
+        message: `The logging sidecar cannot use app "${app}": it must not contain whitespace or "\${".`,
+      });
+    });
+  }
 
   it("rejects unresolved tokens", () => {
     const stage = Token.asString({ Ref: "Stage" });
 
-    expect(() => guardianFluentBitConfig({ ...identity, stage })).toThrow(
-      "The logging sidecar requires a concrete stage, but received an unresolved token.",
-    );
+    assert.throws(() => guardianFluentBitConfig({ ...identity, stage }), {
+      message: "The logging sidecar requires a concrete stage, but received an unresolved token.",
+    });
   });
 });

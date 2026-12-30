@@ -1,3 +1,5 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
 import { groupBy } from "./array";
 
 describe("groupBy", () => {
@@ -16,7 +18,7 @@ describe("groupBy", () => {
 
     const actual = groupBy(data, (_) => _.kind);
 
-    expect(actual).toEqual({
+    assert.deepEqual(actual, {
       fruit: [
         { name: "apple", kind: "fruit" },
         { name: "banana", kind: "fruit" },
@@ -44,7 +46,7 @@ describe("groupBy", () => {
 
     const actual = groupBy(data, (_) => _.variety ?? "unknown");
 
-    expect(actual).toEqual({
+    assert.deepEqual(actual, {
       gala: [{ name: "apple", kind: "fruit", variety: "gala" }],
       unknown: [
         { name: "banana", kind: "fruit" },

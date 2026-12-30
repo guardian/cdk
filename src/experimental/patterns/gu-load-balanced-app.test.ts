@@ -1,3 +1,5 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
 import { App, CfnResource, Duration, Size, TagManager } from "aws-cdk-lib";
 import { Match, Template } from "aws-cdk-lib/assertions";
 import {
@@ -37,7 +39,7 @@ import {
 } from "./logging-sidecar";
 
 describe("the GuLoadBalancedAppExperimental pattern should support new ECS and hybrid functionality with ECS Managed Instances", function () {
-  it("should produce a functional ECS app with minimal arguments", function () {
+  it("should produce a functional ECS app with minimal arguments", function (t) {
     const stack = simpleGuStackForTesting({ env: { region: "eu-west-1" } });
     new GuLoadBalancedAppExperimental(stack, {
       monitoringConfiguration: { noMonitoring: true },
@@ -59,7 +61,7 @@ describe("the GuLoadBalancedAppExperimental pattern should support new ECS and h
         imageIdentifier: "sha256:12345",
       },
     });
-    expect(Template.fromStack(stack).toJSON()).toMatchSnapshot();
+    t.assert.snapshot(Template.fromStack(stack).toJSON());
   });
 
   it("should create S3 Files resources and mount them in the ECS task definition", function () {
@@ -403,7 +405,7 @@ describe("the GuLoadBalancedAppExperimental pattern should support new ECS and h
     });
 
     // The image is public, so no ECR permissions are needed to pull it
-    expect(JSON.stringify(template.toJSON())).not.toContain("guardian/cdk/logging");
+    assert.ok(!JSON.stringify(template.toJSON()).includes("guardian/cdk/logging"));
   });
 
   it("should apply standard tags to all taggable resources", function () {
@@ -721,7 +723,7 @@ describe("the GuLoadBalancedAppExperimental pattern should support new ECS and h
 
   it("should throw an error if EC2 and ECS are both present but no weights are provided", function () {
     const stack = simpleGuStackForTesting({ env: { region: "eu-west-1" } });
-    expect(
+    assert.throws(
       () =>
         new GuLoadBalancedAppExperimental(stack, {
           monitoringConfiguration: { noMonitoring: true },
@@ -751,12 +753,13 @@ describe("the GuLoadBalancedAppExperimental pattern should support new ECS and h
             },
           },
         }),
-    ).toThrow("EC2 and ECS are both enabled but no target group weights were provided");
+      { message: "EC2 and ECS are both enabled but no target group weights were provided" },
+    );
   });
 
   it("should throw an error if illegal weights are provided", function () {
     const stack = simpleGuStackForTesting({ env: { region: "eu-west-1" } });
-    expect(
+    assert.throws(
       () =>
         new GuLoadBalancedAppExperimental(stack, {
           monitoringConfiguration: { noMonitoring: true },
@@ -790,12 +793,13 @@ describe("the GuLoadBalancedAppExperimental pattern should support new ECS and h
             ecs: 1,
           },
         }),
-    ).toThrow("targetGroupWeights.ec2 must be between 0 and 999");
+      { message: "targetGroupWeights.ec2 must be between 0 and 999" },
+    );
   });
 
   it("should throw an error if a target receives traffic, but has no compute", function () {
     const stack = simpleGuStackForTesting({ env: { region: "eu-west-1" } });
-    expect(
+    assert.throws(
       () =>
         new GuLoadBalancedAppExperimental(stack, {
           monitoringConfiguration: { noMonitoring: true },
@@ -829,9 +833,10 @@ describe("the GuLoadBalancedAppExperimental pattern should support new ECS and h
             ecs: 1,
           },
         }),
-    ).toThrow("Invalid configuration: EC2 is set to serve traffic (1 of 2 requests), but has 0 instances.");
+      { message: "Invalid configuration: EC2 is set to serve traffic (1 of 2 requests), but has 0 instances." },
+    );
 
-    expect(
+    assert.throws(
       () =>
         new GuLoadBalancedAppExperimental(stack, {
           monitoringConfiguration: { noMonitoring: true },
@@ -865,12 +870,13 @@ describe("the GuLoadBalancedAppExperimental pattern should support new ECS and h
             ecs: 1,
           },
         }),
-    ).toThrow("Invalid configuration: ECS is set to serve traffic (1 of 2 requests), but has 0 tasks.");
+      { message: "Invalid configuration: ECS is set to serve traffic (1 of 2 requests), but has 0 tasks." },
+    );
   });
 
   it("should throw an error if EC2 and ECS props are both omitted", function () {
     const stack = simpleGuStackForTesting({ env: { region: "eu-west-1" } });
-    expect(
+    assert.throws(
       () =>
         new GuLoadBalancedAppExperimental(stack, {
           monitoringConfiguration: { noMonitoring: true },
@@ -881,7 +887,8 @@ describe("the GuLoadBalancedAppExperimental pattern should support new ECS and h
             domainName: "domain-name-for-your-application.example",
           },
         }),
-    ).toThrow("At least one of 'ec2Props' or 'ecsProps' must be specified");
+      { message: "At least one of 'ec2Props' or 'ecsProps' must be specified" },
+    );
   });
 
   it("should use the ECR repo name from ecsProps if the user sets this explicitly", function () {
@@ -922,7 +929,7 @@ describe("the GuLoadBalancedAppExperimental pattern should support new ECS and h
     const stack = simpleGuStackForTesting({ env: { region: "eu-west-1" } });
     // Remove the repositoryName
     Object.defineProperty(stack, "repositoryName", { value: undefined });
-    expect(
+    assert.throws(
       () =>
         new GuLoadBalancedAppExperimental(stack, {
           monitoringConfiguration: { noMonitoring: true },
@@ -944,8 +951,10 @@ describe("the GuLoadBalancedAppExperimental pattern should support new ECS and h
             },
           },
         }),
-    ).toThrow(
-      "Could not determine an ECR repository name; please either set this manually via ecsProps, or ensure your GuStack has a repositoryName and props has an app.",
+      {
+        message:
+          "Could not determine an ECR repository name; please either set this manually via ecsProps, or ensure your GuStack has a repositoryName and props has an app.",
+      },
     );
   });
 
@@ -1135,7 +1144,7 @@ describe("the GuLoadBalancedAppExperimental pattern should support new ECS and h
 });
 
 describe("the GuLoadBalancedAppExperimental pattern should support all existing GuEc2App functionality", function () {
-  it("should produce a functional EC2 app with minimal arguments", function () {
+  it("should produce a functional EC2 app with minimal arguments", function (t) {
     const stack = simpleGuStackForTesting({ env: { region: "eu-west-1" } });
     new GuLoadBalancedAppExperimental(stack, {
       applicationPort: 3000,
@@ -1154,10 +1163,10 @@ describe("the GuLoadBalancedAppExperimental pattern should support all existing 
         },
       },
     });
-    expect(Template.fromStack(stack).toJSON()).toMatchSnapshot();
+    t.assert.snapshot(Template.fromStack(stack).toJSON());
   });
 
-  it("can produce a restricted EC2 app locked to specific CIDR ranges", function () {
+  it("can produce a restricted EC2 app locked to specific CIDR ranges", function (t) {
     const stack = simpleGuStackForTesting({ env: { region: "eu-west-1" } });
     new GuLoadBalancedAppExperimental(stack, {
       applicationPort: 3000,
@@ -1176,7 +1185,7 @@ describe("the GuLoadBalancedAppExperimental pattern should support all existing 
         },
       },
     });
-    expect(Template.fromStack(stack).toJSON()).toMatchSnapshot();
+    t.assert.snapshot(Template.fromStack(stack).toJSON());
   });
 
   it("can produce an EC2 app with an internal load balancer (located in private subnets)", function () {
@@ -1480,7 +1489,7 @@ describe("the GuLoadBalancedAppExperimental pattern should support all existing 
   it("errors if specifying open access as well as specific CIDR ranges", function () {
     const stack = simpleGuStackForTesting({ env: { region: "eu-west-1" } });
     const app = "test-gu-ec2-app";
-    expect(
+    assert.throws(
       () =>
         new GuLoadBalancedAppExperimental(stack, {
           applicationPort: 3000,
@@ -1499,15 +1508,17 @@ describe("the GuLoadBalancedAppExperimental pattern should support all existing 
             },
           },
         }),
-    ).toThrow(
-      "Restricted apps cannot be globally accessible. Adjust CIDR ranges (0.0.0.0/0, 1.2.3.4/32) or use Public.",
+      {
+        message:
+          "Restricted apps cannot be globally accessible. Adjust CIDR ranges (0.0.0.0/0, 1.2.3.4/32) or use Public.",
+      },
     );
   });
 
   it("errors if specifying public CIDR ranges with internal access scope", function () {
     const stack = simpleGuStackForTesting({ env: { region: "eu-west-1" } });
     const app = "test-gu-ec2-app";
-    expect(
+    assert.throws(
       () =>
         new GuLoadBalancedAppExperimental(stack, {
           applicationPort: 3000,
@@ -1526,8 +1537,10 @@ describe("the GuLoadBalancedAppExperimental pattern should support all existing 
             },
           },
         }),
-    ).toThrow(
-      "Internal apps should only be accessible on 10. ranges. Adjust CIDR ranges (93.1.2.3/12) or use Restricted.",
+      {
+        message:
+          "Internal apps should only be accessible on 10. ranges. Adjust CIDR ranges (93.1.2.3/12) or use Restricted.",
+      },
     );
   });
 
@@ -1556,7 +1569,7 @@ describe("the GuLoadBalancedAppExperimental pattern should support all existing 
     const template = Template.fromStack(stack);
 
     // test parameter doesn't exist as `withoutLogShipping = true`
-    expect(template.findParameters("LoggingStreamName")).toMatchObject({});
+    assert.partialDeepStrictEqual(template.findParameters("LoggingStreamName"), {});
 
     template.hasResourceProperties("AWS::IAM::Policy", {
       PolicyDocument: Match.not({
@@ -1645,12 +1658,15 @@ describe("the GuLoadBalancedAppExperimental pattern should support all existing 
       },
     });
 
-    expect(pattern.autoScalingGroup!.userData.render()).toEqual(`#!/user/data/from/pattern`);
+    assert.equal(pattern.autoScalingGroup!.userData.render(), `#!/user/data/from/pattern`);
 
     pattern.autoScalingGroup!.addUserData("UserData from accessed construct");
 
-    expect(pattern.autoScalingGroup!.userData.render()).toEqual(`#!/user/data/from/pattern
-UserData from accessed construct`);
+    assert.equal(
+      pattern.autoScalingGroup!.userData.render(),
+      `#!/user/data/from/pattern
+UserData from accessed construct`,
+    );
   });
 
   it("users can optionally configure block devices", function () {
@@ -2071,7 +2087,7 @@ UserData from accessed construct`);
     const app = "app";
     const domain = "domain-name-for-your-application.example";
 
-    expect(
+    assert.throws(
       () =>
         new GuLoadBalancedAppExperimental(stack, {
           applicationPort: 3000,
@@ -2095,7 +2111,8 @@ UserData from accessed construct`);
             userData: UserData.forLinux(),
           },
         }),
-    ).toThrow("googleAuth.allowedGroups cannot be empty!");
+      { message: "googleAuth.allowedGroups cannot be empty!" },
+    );
   });
 
   it("throws when googleAuth.sessionTimeoutInMinutes is > 60", () => {
@@ -2103,7 +2120,7 @@ UserData from accessed construct`);
     const app = "app";
     const domain = "domain-name-for-your-application.example";
 
-    expect(
+    assert.throws(
       () =>
         new GuLoadBalancedAppExperimental(stack, {
           applicationPort: 3000,
@@ -2127,7 +2144,8 @@ UserData from accessed construct`);
             userData: UserData.forLinux(),
           },
         }),
-    ).toThrow("googleAuth.sessionTimeoutInMinutes must be <= 60!");
+      { message: "googleAuth.sessionTimeoutInMinutes must be <= 60!" },
+    );
   });
 
   it("throws when googleAuth.allowedGroups contains groups using non-standard domains", () => {
@@ -2135,7 +2153,7 @@ UserData from accessed construct`);
     const app = "app";
     const domain = "domain-name-for-your-application.example";
 
-    expect(
+    assert.throws(
       () =>
         new GuLoadBalancedAppExperimental(stack, {
           applicationPort: 3000,
@@ -2159,7 +2177,8 @@ UserData from accessed construct`);
             userData: UserData.forLinux(),
           },
         }),
-    ).toThrow("googleAuth.allowedGroups must use the @guardian.co.uk domain.");
+      { message: "googleAuth.allowedGroups must use the @guardian.co.uk domain." },
+    );
   });
 
   it("should provides a default healthcheck", function () {
@@ -2432,12 +2451,12 @@ UserData from accessed construct`);
       },
     });
 
-    expect(resourceId).toBe("SsmParamEscapeHatch");
+    assert.equal(resourceId, "SsmParamEscapeHatch");
   });
 });
 
 describe("the GuLoadBalancedAppExperimental pattern should support experimental EC2 versioned deployment functionality", function () {
-  it("should produce the correct snapshot if versioned updates are enabled", function () {
+  it("should produce the correct snapshot if versioned updates are enabled", function (t) {
     const stack = simpleGuStackForTesting({ env: { region: "eu-west-1" } });
     const app = "test-gu";
     const buildIdentifier = "123";
@@ -2467,17 +2486,18 @@ describe("the GuLoadBalancedAppExperimental pattern should support experimental 
         },
       },
     });
-    expect(Template.fromStack(stack).toJSON()).toMatchSnapshot();
+    t.assert.snapshot(Template.fromStack(stack).toJSON());
   });
   it("should throw an error if the user passes an updatePolicy whilst using versioned deployments", function () {
     const stack = simpleGuStackForTesting({ env: { region: "eu-west-1" } });
-    expect(
+    assert.throws(
       () =>
         new GuLoadBalancedAppExperimental(stack, {
           ...topLevelPropsForVersionedDeployment(),
           ec2Props: { updatePolicy: UpdatePolicy.replacingUpdate(), ...ec2PropsForVersionedDeployment(stack) },
         }),
-    ).toThrow("If versionedDeployments are enabled then updatePolicy should not be set via ec2Props");
+      { message: "If versionedDeployments are enabled then updatePolicy should not be set via ec2Props" },
+    );
   });
   it("should create an ASG with min, max, and desired capacity set", () => {
     const stack = simpleGuStackForTesting({ env: { region: "eu-west-1" } });
@@ -2569,10 +2589,10 @@ describe("the GuLoadBalancedAppExperimental pattern should support experimental 
     const endMarkerPosition = splitUserData.indexOf("# GuEc2AppExperimental Instance Health Check End");
 
     // Application user data should be before the target group healthcheck polling.
-    expect(appCommandPosition).toBeLessThan(startMarkerPosition);
+    assert.ok(appCommandPosition < startMarkerPosition);
 
     // The target group healthcheck polling should be the last thing in the user data.
-    expect(endMarkerPosition).toEqual(totalLines - 1);
+    assert.equal(endMarkerPosition, totalLines - 1);
   });
 
   it("should only adjust properties of a horizontally scaling service", () => {
@@ -2705,10 +2725,14 @@ describe("the GuLoadBalancedAppExperimental pattern should support experimental 
       scalingAdjustment: 1,
     });
 
-    expect(() => {
-      cdkApp.synth();
-    }).toThrow(
-      "Failed to detect the autoscaling group relating to the scaling policy on path test/ScaleOut. Was it created in the scope of a GuAutoScalingGroup?",
+    assert.throws(
+      () => {
+        cdkApp.synth();
+      },
+      {
+        message:
+          "Failed to detect the autoscaling group relating to the scaling policy on path test/ScaleOut. Was it created in the scope of a GuAutoScalingGroup?",
+      },
     );
   });
 
@@ -2849,13 +2873,13 @@ describe("the GuLoadBalancedAppExperimental pattern should support experimental 
       Type: "Number",
     });
 
-    expect(templateA.findParameters("*")["MinInstancesInServiceForappb"]).toEqual(undefined);
+    assert.equal(templateA.findParameters("*")["MinInstancesInServiceForappb"], undefined);
 
     templateB.hasParameter("MinInstancesInServiceForappb", {
       Type: "Number",
     });
 
-    expect(templateB.findParameters("*")["MinInstancesInServiceForappa"]).toEqual(undefined);
+    assert.equal(templateB.findParameters("*")["MinInstancesInServiceForappa"], undefined);
   });
 
   it("should add the correct target group attributes if slow start is enabled", () => {
@@ -2921,36 +2945,42 @@ describe("the GuLoadBalancedAppExperimental pattern should support experimental 
     const slowStartMarkerEnd = splitUserData.indexOf("# GuEc2AppExperimental SlowStart Wait Period End");
 
     // Health check polling should end just before the slow start pause kicks in
-    expect(healthCheckMarkerEnd).toEqual(slowStartMarkerStart - 1);
+    assert.equal(healthCheckMarkerEnd, slowStartMarkerStart - 1);
 
     // If slow start is enabled, the logic related to this should be the last thing in the user data script.
-    expect(slowStartMarkerEnd).toEqual(totalLines - 1);
+    assert.equal(slowStartMarkerEnd, totalLines - 1);
   });
 
   it("should throw an error if the slow start value is too low", () => {
     const stack = simpleGuStackForTesting({ env: { region: "eu-west-1" } });
-    expect(() => {
-      new GuLoadBalancedAppExperimental(stack, {
-        ...topLevelPropsForVersionedDeployment(),
-        ec2Props: {
-          ...ec2PropsForVersionedDeployment(stack),
-          versionedDeployments: { enabled: true, buildIdentifier: "123", slowStartDuration: Duration.seconds(29) },
-        },
-      });
-    }).toThrow("Slow start duration must be between 30 and 900 seconds");
+    assert.throws(
+      () => {
+        new GuLoadBalancedAppExperimental(stack, {
+          ...topLevelPropsForVersionedDeployment(),
+          ec2Props: {
+            ...ec2PropsForVersionedDeployment(stack),
+            versionedDeployments: { enabled: true, buildIdentifier: "123", slowStartDuration: Duration.seconds(29) },
+          },
+        });
+      },
+      { message: "Slow start duration must be between 30 and 900 seconds" },
+    );
   });
 
   it("should throw an error if the slow start value is too high", () => {
     const stack = simpleGuStackForTesting({ env: { region: "eu-west-1" } });
-    expect(() => {
-      new GuLoadBalancedAppExperimental(stack, {
-        ...topLevelPropsForVersionedDeployment(),
-        ec2Props: {
-          ...ec2PropsForVersionedDeployment(stack),
-          versionedDeployments: { enabled: true, buildIdentifier: "123", slowStartDuration: Duration.seconds(901) },
-        },
-      });
-    }).toThrow("Slow start duration must be between 30 and 900 seconds");
+    assert.throws(
+      () => {
+        new GuLoadBalancedAppExperimental(stack, {
+          ...topLevelPropsForVersionedDeployment(),
+          ec2Props: {
+            ...ec2PropsForVersionedDeployment(stack),
+            versionedDeployments: { enabled: true, buildIdentifier: "123", slowStartDuration: Duration.seconds(901) },
+          },
+        });
+      },
+      { message: "Slow start duration must be between 30 and 900 seconds" },
+    );
   });
 });
 
@@ -2967,7 +2997,7 @@ function topLevelPropsForVersionedDeployment(app = "test-gu-ec2-app") {
 }
 
 describe("the GuLoadBalancedAppExperimental pattern should support s3 sync for EC2 if desired", function () {
-  it("should produce the correct snapshot if allowS3Sync is specified", function () {
+  it("should produce the correct snapshot if allowS3Sync is specified", function (t) {
     const stack = simpleGuStackForTesting({ env: { region: "eu-west-1" } });
     const app = "test-gu";
     const buildIdentifier = "123";
@@ -2994,7 +3024,7 @@ describe("the GuLoadBalancedAppExperimental pattern should support s3 sync for E
         allowS3Sync: true,
       },
     });
-    expect(Template.fromStack(stack).toJSON()).toMatchSnapshot();
+    t.assert.snapshot(Template.fromStack(stack).toJSON());
   });
 });
 

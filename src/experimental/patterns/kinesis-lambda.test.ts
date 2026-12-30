@@ -1,3 +1,4 @@
+import { describe, it } from "node:test";
 import { Duration } from "aws-cdk-lib";
 import { Match, Template } from "aws-cdk-lib/assertions";
 import type { StreamProps } from "aws-cdk-lib/aws-kinesis";
@@ -10,7 +11,7 @@ import { GuTemplate, simpleGuStackForTesting } from "../../utils/test";
 import { GuKinesisLambdaExperimental } from "./kinesis-lambda";
 
 describe("The GuKinesisLambda pattern", () => {
-  it("should create the correct resources for a new stack with minimal config", () => {
+  it("should create the correct resources for a new stack with minimal config", (t) => {
     const stack = simpleGuStackForTesting();
     const basicErrorHandling: StreamErrorHandlingProps = {
       bisectBatchOnError: false,
@@ -27,7 +28,7 @@ describe("The GuKinesisLambda pattern", () => {
       app: "testing",
     };
     new GuKinesisLambdaExperimental(stack, "my-lambda-function", props);
-    expect(Template.fromStack(stack).toJSON()).toMatchSnapshot();
+    t.assert.snapshot(Template.fromStack(stack).toJSON());
   });
 
   it("should inherit an existing Kinesis stream correctly if an existingLogicalId is passed via existingSnsTopic in a migrating stack", () => {

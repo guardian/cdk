@@ -1,3 +1,5 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
 import { App } from "aws-cdk-lib";
 import { Match, Template } from "aws-cdk-lib/assertions";
 import { Role, ServicePrincipal } from "aws-cdk-lib/aws-iam";
@@ -64,7 +66,7 @@ describe("The GuStack construct", () => {
       },
     );
 
-    expect(stack.repositoryName).toEqual("guardian/my-repository");
+    assert.equal(stack.repositoryName, "guardian/my-repository");
   });
 
   it("can persist the logicalId for any resource (consumer's POV)", () => {

@@ -1,3 +1,5 @@
+import assert from "node:assert/strict";
+import { describe, test } from "node:test";
 import { Template } from "aws-cdk-lib/assertions";
 import { simpleGuStackForTesting } from "../../utils/test";
 import { GuVpc, SubnetType } from "./vpc";
@@ -9,11 +11,11 @@ describe("The GuVpc class", () => {
 
       const [subnet1, subnet2, ...rest] = GuVpc.subnets(stack, ["subnet1", "subnet2"]);
 
-      expect(subnet1?.subnetId).toBe("subnet1");
-      expect(subnet2?.subnetId).toBe("subnet2");
+      assert.equal(subnet1?.subnetId, "subnet1");
+      assert.equal(subnet2?.subnetId, "subnet2");
 
       // test that no extra subnets are defined
-      expect(rest.length).toBe(0);
+      assert.equal(rest.length, 0);
     });
   });
 
@@ -47,7 +49,7 @@ describe("The GuVpc class", () => {
 
       const vpc = GuVpc.fromId(stack, "Vpc", { vpcId: "test" });
 
-      expect(vpc.vpcId).toBe("test");
+      assert.equal(vpc.vpcId, "test");
     });
   });
 

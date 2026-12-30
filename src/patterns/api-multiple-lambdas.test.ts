@@ -1,3 +1,4 @@
+import { describe, it } from "node:test";
 import { Template } from "aws-cdk-lib/assertions";
 import { Runtime } from "aws-cdk-lib/aws-lambda";
 import { GuLambdaFunction } from "../constructs/lambda";
@@ -5,7 +6,7 @@ import { GuTemplate, simpleGuStackForTesting } from "../utils/test";
 import { GuApiGatewayWithLambdaByPath } from "./api-multiple-lambdas";
 
 describe("The GuApiGatewayWithLambdaByPath pattern", () => {
-  it("should create the correct resources with minimal config", () => {
+  it("should create the correct resources with minimal config", (t) => {
     const stack = simpleGuStackForTesting();
     const defaultProps = {
       handler: "handler.ts",
@@ -55,7 +56,7 @@ describe("The GuApiGatewayWithLambdaByPath pattern", () => {
         },
       ],
     });
-    expect(Template.fromStack(stack).toJSON()).toMatchSnapshot();
+    t.assert.snapshot(Template.fromStack(stack).toJSON());
   });
 
   it("should create an alarm if the relevant monitoring configuration is provided", () => {

@@ -8,8 +8,9 @@
   "scripts": {
     "build": "tsc --noEmit",
     "watch": "tsc -w",
-    "test": "jest --runInBand --detectOpenHandles",
-    "test:dev": "jest --runInBand --detectOpenHandles --watch",
+    "test": "NODE_ENV=test node --require ts-node/register/transpile-only --test \"src/**/*.test.ts\"",
+    "test:dev": "NODE_ENV=test node --require ts-node/register/transpile-only --test --watch \"src/**/*.test.ts\"",
+    "test-update": "NODE_ENV=test node --require ts-node/register/transpile-only --test --test-update-snapshots \"src/**/*.test.ts\"",
     "format": "prettier --write \"{src,bin}/**/*.ts\"",
     "cdk": "cdk",
     "lint": "eslint src/** bin/** --no-error-on-unmatched-pattern",
@@ -18,18 +19,15 @@
   "devDependencies": {
     "@guardian/eslint-config": "^11.0.0",
     "@guardian/tsconfig": "^0.2.0",
-    "@types/jest": "^29.1.2",
-    "@types/node": "20.8.7",
+    "@types/node": "26.6.4",
     "aws-cdk": "2.1135.0",
     "aws-cdk-lib": "2.263.0",
     "constructs": "10.8.1",
     "eslint": "^9.24.0",
     "eslint-plugin-custom-rules": "file:../eslint",
-    "jest": "29.7.0",
     "prettier": "^3.0.0",
-    "ts-jest": "^29.0.3",
     "ts-node": "^10.0.0",
-    "typescript": "5.1.6"
+    "typescript": "5.9.3"
   },
   "dependencies": {
     "@guardian/cdk": "file:../.."

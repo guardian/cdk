@@ -1,3 +1,4 @@
+import { describe, it } from "node:test";
 import { Template } from "aws-cdk-lib/assertions";
 import type { ISubnet, IVpc } from "aws-cdk-lib/aws-ec2";
 import { SecurityGroup, Subnet, Vpc } from "aws-cdk-lib/aws-ec2";
@@ -59,12 +60,12 @@ describe("The GuEcsTask pattern", () => {
     });
   };
 
-  it("should create the correct resources with lots of config", () => {
+  it("should create the correct resources with lots of config", (t) => {
     const stack = simpleGuStackForTesting();
 
     generateComplexStack(stack, "ecs-test", makeVpc(stack));
 
-    expect(Template.fromStack(stack).toJSON()).toMatchSnapshot();
+    t.assert.snapshot(Template.fromStack(stack).toJSON());
   });
 
   it("should support having more than one scheduled task in the same stack", () => {
@@ -81,7 +82,7 @@ describe("The GuEcsTask pattern", () => {
     template.hasGuTaggedResource("AWS::ECS::TaskDefinition", { appIdentity: { app: "ecs-test2" } });
   });
 
-  it("should support overriding the subnets used by the task", () => {
+  it("should support overriding the subnets used by the task", (t) => {
     const stack = simpleGuStackForTesting();
 
     const subnets = [
@@ -90,6 +91,6 @@ describe("The GuEcsTask pattern", () => {
     ];
     generateComplexStack(stack, "ecs-test", makeVpc(stack), subnets);
 
-    expect(Template.fromStack(stack).toJSON()).toMatchSnapshot();
+    t.assert.snapshot(Template.fromStack(stack).toJSON());
   });
 });

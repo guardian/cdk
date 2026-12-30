@@ -1,3 +1,4 @@
+import { describe, it } from "node:test";
 import { Duration } from "aws-cdk-lib";
 import { Template } from "aws-cdk-lib/assertions";
 import { RuleTargetInput, Schedule } from "aws-cdk-lib/aws-events";
@@ -7,7 +8,7 @@ import { simpleGuStackForTesting } from "../utils/test";
 import { GuScheduledLambda } from "./scheduled-lambda";
 
 describe("The GuScheduledLambda pattern", () => {
-  it("should create the correct resources with minimal config", () => {
+  it("should create the correct resources with minimal config", (t) => {
     const stack = simpleGuStackForTesting();
     const noMonitoring: NoMonitoring = { noMonitoring: true };
     const props = {
@@ -20,7 +21,7 @@ describe("The GuScheduledLambda pattern", () => {
       app: "testing",
     };
     new GuScheduledLambda(stack, "my-lambda-function", props);
-    expect(Template.fromStack(stack).toJSON()).toMatchSnapshot();
+    t.assert.snapshot(Template.fromStack(stack).toJSON());
   });
 
   it("should create an alarm if monitoring configuration is provided", () => {
@@ -86,7 +87,7 @@ describe("The GuScheduledLambda pattern", () => {
     });
   });
 
-  it("should create the correct resources with an input in the rule", () => {
+  it("should create the correct resources with an input in the rule", (t) => {
     const stack = simpleGuStackForTesting();
     const noMonitoring: NoMonitoring = { noMonitoring: true };
     const props = {
@@ -99,6 +100,6 @@ describe("The GuScheduledLambda pattern", () => {
       app: "testing",
     };
     new GuScheduledLambda(stack, "my-lambda-function", props);
-    expect(Template.fromStack(stack).toJSON()).toMatchSnapshot();
+    t.assert.snapshot(Template.fromStack(stack).toJSON());
   });
 });

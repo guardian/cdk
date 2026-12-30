@@ -1,3 +1,4 @@
+import { describe, it } from "node:test";
 import { Template } from "aws-cdk-lib/assertions";
 import { GuKinesisStream } from "../../../constructs/kinesis";
 import { attachPolicyToTestRole, simpleGuStackForTesting } from "../../../utils/test";

@@ -1,3 +1,4 @@
+import { describe, test } from "node:test";
 import { Template } from "aws-cdk-lib/assertions";
 import { attachPolicyToTestRole, simpleGuStackForTesting } from "../../../utils/test";
 import { GuAllowPolicy, GuDenyPolicy } from "./base-policy";

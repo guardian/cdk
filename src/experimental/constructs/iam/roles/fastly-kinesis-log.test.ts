@@ -1,3 +1,4 @@
+import { describe, it } from "node:test";
 import { Template } from "aws-cdk-lib/assertions";
 import { FASTLY_AWS_ACCOUNT_ID } from "../../../../constants";
 import { GuKinesisStream } from "../../../../constructs/kinesis";
@@ -5,14 +6,14 @@ import { simpleGuStackForTesting } from "../../../../utils/test";
 import { GuFastlyKinesisLogRoleExperimental } from "./fastly-kinesis-log";
 
 describe("The GuFastlyKinesisLogRole construct", () => {
-  it("correctly wires up the policy", () => {
+  it("correctly wires up the policy", (t) => {
     const stack = simpleGuStackForTesting();
     const testStream = new GuKinesisStream(stack, "testStream");
     new GuFastlyKinesisLogRoleExperimental(stack, "testKinesisLogRole", {
       stream: testStream,
       roleName: "writeToKinesisRoleTest",
     });
-    expect(Template.fromStack(stack).toJSON()).toMatchSnapshot();
+    t.assert.snapshot(Template.fromStack(stack).toJSON());
   });
 
   it("assumes the correct role", () => {

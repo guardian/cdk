@@ -1,3 +1,5 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
 import { Template } from "aws-cdk-lib/assertions";
 import type { BucketProps } from "aws-cdk-lib/aws-s3";
 import { Bucket } from "aws-cdk-lib/aws-s3";
@@ -26,21 +28,24 @@ describe("The GuAppAwareConstruct mixin", () => {
   it("should throw if no app identifier is provided", () => {
     const stack = simpleGuStackForTesting();
 
-    expect(() => {
-      new TestConstruct(stack, "MyBucket", {});
-    }).toThrow("Cannot use the GuAppAwareConstruct mixin without an AppIdentity");
+    assert.throws(
+      () => {
+        new TestConstruct(stack, "MyBucket", {});
+      },
+      { message: "Cannot use the GuAppAwareConstruct mixin without an AppIdentity" },
+    );
   });
 
   it("should suffix the id with the app identifier", () => {
     const stack = simpleGuStackForTesting();
     const bucket = new TestAppAwareConstruct(stack, "MyBucket", { app: "Test" });
 
-    expect(bucket.idWithApp).toBe("MyBucketTest");
+    assert.equal(bucket.idWithApp, "MyBucketTest");
   });
 
-  it("should add the app tag", () => {
+  it("should add the app tag", (t) => {
     const stack = simpleGuStackForTesting();
     new TestAppAwareConstruct(stack, "MyBucket", { app: "Test" });
-    expect(Template.fromStack(stack).toJSON()).toMatchSnapshot();
+    t.assert.snapshot(Template.fromStack(stack).toJSON());
   });
 });

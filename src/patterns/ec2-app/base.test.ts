@@ -1,3 +1,5 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
 import { Duration } from "aws-cdk-lib";
 import { Match, Template } from "aws-cdk-lib/assertions";
 import { BlockDeviceVolume, EbsDeviceVolumeType, UpdatePolicy } from "aws-cdk-lib/aws-autoscaling";
@@ -11,7 +13,7 @@ import { GuTemplate, simpleGuStackForTesting } from "../../utils/test";
 import { GuEc2App } from "./base";
 
 describe("the GuEC2App pattern", function () {
-  it("should produce a functional EC2 app with minimal arguments", function () {
+  it("should produce a functional EC2 app with minimal arguments", function (t) {
     const stack = simpleGuStackForTesting({ env: { region: "eu-west-1" } });
     new GuEc2App(stack, {
       applicationPort: 3000,
@@ -28,10 +30,10 @@ describe("the GuEC2App pattern", function () {
         minimumInstances: 1,
       },
     });
-    expect(Template.fromStack(stack).toJSON()).toMatchSnapshot();
+    t.assert.snapshot(Template.fromStack(stack).toJSON());
   });
 
-  it("can produce a restricted EC2 app locked to specific CIDR ranges", function () {
+  it("can produce a restricted EC2 app locked to specific CIDR ranges", function (t) {
     const stack = simpleGuStackForTesting({ env: { region: "eu-west-1" } });
     new GuEc2App(stack, {
       applicationPort: 3000,
@@ -48,7 +50,7 @@ describe("the GuEC2App pattern", function () {
         minimumInstances: 1,
       },
     });
-    expect(Template.fromStack(stack).toJSON()).toMatchSnapshot();
+    t.assert.snapshot(Template.fromStack(stack).toJSON());
   });
 
   it("can produce an EC2 app with an internal load balancer (located in private subnets)", function () {
@@ -336,7 +338,7 @@ describe("the GuEC2App pattern", function () {
   it("errors if specifying open access as well as specific CIDR ranges", function () {
     const stack = simpleGuStackForTesting({ env: { region: "eu-west-1" } });
     const app = "test-gu-ec2-app";
-    expect(
+    assert.throws(
       () =>
         new GuEc2App(stack, {
           applicationPort: 3000,
@@ -353,15 +355,17 @@ describe("the GuEC2App pattern", function () {
           instanceMetricGranularity: "5Minute",
           userData: UserData.forLinux(),
         }),
-    ).toThrow(
-      "Restricted apps cannot be globally accessible. Adjust CIDR ranges (0.0.0.0/0, 1.2.3.4/32) or use Public.",
+      {
+        message:
+          "Restricted apps cannot be globally accessible. Adjust CIDR ranges (0.0.0.0/0, 1.2.3.4/32) or use Public.",
+      },
     );
   });
 
   it("errors if specifying public CIDR ranges with internal access scope", function () {
     const stack = simpleGuStackForTesting({ env: { region: "eu-west-1" } });
     const app = "test-gu-ec2-app";
-    expect(
+    assert.throws(
       () =>
         new GuEc2App(stack, {
           applicationPort: 3000,
@@ -378,8 +382,10 @@ describe("the GuEC2App pattern", function () {
           instanceMetricGranularity: "5Minute",
           userData: UserData.forLinux(),
         }),
-    ).toThrow(
-      "Internal apps should only be accessible on 10. ranges. Adjust CIDR ranges (93.1.2.3/12) or use Restricted.",
+      {
+        message:
+          "Internal apps should only be accessible on 10. ranges. Adjust CIDR ranges (93.1.2.3/12) or use Restricted.",
+      },
     );
   });
 
@@ -406,7 +412,7 @@ describe("the GuEC2App pattern", function () {
     const template = Template.fromStack(stack);
 
     // test parameter doesn't exist as `withoutLogShipping = true`
-    expect(template.findParameters("LoggingStreamName")).toMatchObject({});
+    assert.partialDeepStrictEqual(template.findParameters("LoggingStreamName"), {});
 
     template.hasResourceProperties("AWS::IAM::Policy", {
       PolicyDocument: Match.not({
@@ -493,12 +499,15 @@ describe("the GuEC2App pattern", function () {
       userData: UserData.forLinux({ shebang: "#!/user/data/from/pattern" }),
     });
 
-    expect(pattern.autoScalingGroup.userData.render()).toEqual(`#!/user/data/from/pattern`);
+    assert.equal(pattern.autoScalingGroup.userData.render(), `#!/user/data/from/pattern`);
 
     pattern.autoScalingGroup.addUserData("UserData from accessed construct");
 
-    expect(pattern.autoScalingGroup.userData.render()).toEqual(`#!/user/data/from/pattern
-UserData from accessed construct`);
+    assert.equal(
+      pattern.autoScalingGroup.userData.render(),
+      `#!/user/data/from/pattern
+UserData from accessed construct`,
+    );
   });
 
   it("users can optionally configure block devices", function () {
@@ -895,7 +904,7 @@ UserData from accessed construct`);
     const app = "app";
     const domain = "domain-name-for-your-application.example";
 
-    expect(
+    assert.throws(
       () =>
         new GuEc2App(stack, {
           applicationPort: 3000,
@@ -917,7 +926,8 @@ UserData from accessed construct`);
             allowedGroups: [],
           },
         }),
-    ).toThrow("googleAuth.allowedGroups cannot be empty!");
+      { message: "googleAuth.allowedGroups cannot be empty!" },
+    );
   });
 
   it("throws when googleAuth.sessionTimeoutInMinutes is > 60", () => {
@@ -925,7 +935,7 @@ UserData from accessed construct`);
     const app = "app";
     const domain = "domain-name-for-your-application.example";
 
-    expect(
+    assert.throws(
       () =>
         new GuEc2App(stack, {
           applicationPort: 3000,
@@ -947,7 +957,8 @@ UserData from accessed construct`);
             sessionTimeoutInMinutes: 61,
           },
         }),
-    ).toThrow("googleAuth.sessionTimeoutInMinutes must be <= 60!");
+      { message: "googleAuth.sessionTimeoutInMinutes must be <= 60!" },
+    );
   });
 
   it("throws when googleAuth.allowedGroups contains groups using non-standard domains", () => {
@@ -955,7 +966,7 @@ UserData from accessed construct`);
     const app = "app";
     const domain = "domain-name-for-your-application.example";
 
-    expect(
+    assert.throws(
       () =>
         new GuEc2App(stack, {
           applicationPort: 3000,
@@ -977,7 +988,8 @@ UserData from accessed construct`);
             allowedGroups: ["apple@guardian.co.uk", "engineering@theguardian.com"],
           },
         }),
-    ).toThrow("googleAuth.allowedGroups must use the @guardian.co.uk domain.");
+      { message: "googleAuth.allowedGroups must use the @guardian.co.uk domain." },
+    );
   });
 
   it("should provides a default healthcheck", function () {
@@ -1231,6 +1243,6 @@ UserData from accessed construct`);
       },
     });
 
-    expect(resourceId).toBe("SsmParamEscapeHatch");
+    assert.equal(resourceId, "SsmParamEscapeHatch");
   });
 });

@@ -1,3 +1,4 @@
+import { describe, it } from "node:test";
 import { Stack } from "aws-cdk-lib";
 import { Template } from "aws-cdk-lib/assertions";
 import { Vpc } from "aws-cdk-lib/aws-ec2";
@@ -18,7 +19,7 @@ const app: AppIdentity = {
 };
 
 describe("The GuAlb5xxPercentageAlarm construct", () => {
-  it("should create the correct alarm resource with minimal config", () => {
+  it("should create the correct alarm resource with minimal config", (t) => {
     const stack = simpleGuStackForTesting({ env: { region: "eu-west-1" } });
     const alb = new GuApplicationLoadBalancer(stack, "ApplicationLoadBalancer", {
       ...app,
@@ -29,7 +30,7 @@ describe("The GuAlb5xxPercentageAlarm construct", () => {
       snsTopicName: "test-topic",
     };
     new GuAlb5xxPercentageAlarm(stack, { ...app, loadBalancer: alb, ...props });
-    expect(Template.fromStack(stack).toJSON()).toMatchSnapshot();
+    t.assert.snapshot(Template.fromStack(stack).toJSON());
   });
 
   it("should use a custom description if one is provided", () => {
@@ -85,7 +86,7 @@ describe("The GuAlb5xxPercentageAlarm construct", () => {
 });
 
 describe("The GuAlb4xxPercentageAlarm construct", () => {
-  it("should create the correct alarm resource with minimal config", () => {
+  it("should create the correct alarm resource with minimal config", (t) => {
     const stack = simpleGuStackForTesting({ env: { region: "eu-west-1" } });
     const alb = new GuApplicationLoadBalancer(stack, "ApplicationLoadBalancer", {
       ...app,
@@ -96,7 +97,7 @@ describe("The GuAlb4xxPercentageAlarm construct", () => {
       snsTopicName: "test-topic",
     };
     new GuAlb4xxPercentageAlarm(stack, { ...app, loadBalancer: alb, ...props });
-    expect(Template.fromStack(stack).toJSON()).toMatchSnapshot();
+    t.assert.snapshot(Template.fromStack(stack).toJSON());
   });
 
   it("should use a custom description if one is provided", () => {
@@ -152,7 +153,7 @@ describe("The GuAlb4xxPercentageAlarm construct", () => {
 });
 
 describe("The GuUnhealthyInstancesAlarm construct", () => {
-  it("should create the correct alarm resource with minimal config", () => {
+  it("should create the correct alarm resource with minimal config", (t) => {
     const stack = simpleGuStackForTesting({ env: { region: "eu-west-1" } });
     const alb = new GuApplicationLoadBalancer(stack, "ApplicationLoadBalancer", {
       ...app,
@@ -166,6 +167,6 @@ describe("The GuUnhealthyInstancesAlarm construct", () => {
       defaultTargetGroups: [targetGroup],
     });
     new GuUnhealthyInstancesAlarm(stack, { ...app, targetGroup: targetGroup, snsTopicName: "test-topic" });
-    expect(Template.fromStack(stack).toJSON()).toMatchSnapshot();
+    t.assert.snapshot(Template.fromStack(stack).toJSON());
   });
 });

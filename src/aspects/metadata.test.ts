@@ -1,6 +1,8 @@
 /* eslint-disable @typescript-eslint/no-unsafe-assignment -- test deals with template JSON */
 /* eslint-disable @typescript-eslint/no-unsafe-member-access -- test deals with template JSON */
 
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
 import { Aspects, Stack } from "aws-cdk-lib";
 import { Template } from "aws-cdk-lib/assertions";
 import type { BucketProps } from "aws-cdk-lib/aws-s3";
@@ -35,7 +37,7 @@ describe("Metadata aspect", () => {
     Aspects.of(stack).add(new Metadata(stack));
 
     const constructs = Template.fromStack(stack).toJSON().Metadata["gu:cdk:constructs"];
-    expect(constructs).toEqual(["GuExampleConstruct"]);
+    assert.deepEqual(constructs, ["GuExampleConstruct"]);
   });
 
   it("should include the Guardian CDK version", () => {
@@ -44,6 +46,6 @@ describe("Metadata aspect", () => {
     Aspects.of(stack).add(new Metadata(stack));
 
     const version = Template.fromStack(stack).toJSON().Metadata["gu:cdk:version"];
-    expect(version).toBeDefined();
+    assert.notEqual(version, undefined);
   });
 });

@@ -1,3 +1,5 @@
+import assert from "node:assert/strict";
+import { describe, test } from "node:test";
 import { Peer } from "aws-cdk-lib/aws-ec2";
 import { transformToSecurityGroupAccessRule } from "./helpers";
 
@@ -20,7 +22,7 @@ describe("The transformToSecurityGroupAccessRule", () => {
       Two: "127.0.0.2/32",
     };
 
-    expect(transformToSecurityGroupAccessRule(Object.entries(ingresses), 443)).toStrictEqual(expected);
+    assert.deepEqual(transformToSecurityGroupAccessRule(Object.entries(ingresses), 443), expected);
   });
 
   test("correctly transforms enums", () => {
@@ -29,6 +31,6 @@ describe("The transformToSecurityGroupAccessRule", () => {
       Two = "127.0.0.2/32",
     }
 
-    expect(transformToSecurityGroupAccessRule(Object.entries(Ingresses), 443)).toStrictEqual(expected);
+    assert.deepEqual(transformToSecurityGroupAccessRule(Object.entries(Ingresses), 443), expected);
   });
 });

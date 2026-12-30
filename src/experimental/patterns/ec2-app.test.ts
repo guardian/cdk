@@ -1,3 +1,5 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
 import { App, Aspects, Duration } from "aws-cdk-lib";
 import { Match, Template } from "aws-cdk-lib/assertions";
 import type { CfnAutoScalingGroup } from "aws-cdk-lib/aws-autoscaling";
@@ -46,10 +48,10 @@ function initialProps(scope: GuStack, app: string = "test-gu-ec2-app"): GuEc2App
 
 // TODO test User Data includes a build number
 describe("The GuEc2AppExperimental pattern", () => {
-  it("matches the snapshot", () => {
+  it("matches the snapshot", (t) => {
     const stack = simpleGuStackForTesting({ env: { region: "eu-west-1" } });
     new GuEc2AppExperimental(stack, { ...initialProps(stack), withAccessLogging: true });
-    expect(Template.fromStack(stack).toJSON()).toMatchSnapshot();
+    t.assert.snapshot(Template.fromStack(stack).toJSON());
   });
 
   it("should create an ASG with min, max, and desired capacity set", () => {
@@ -130,10 +132,10 @@ describe("The GuEc2AppExperimental pattern", () => {
     const endMarkerPosition = splitUserData.indexOf("# GuEc2AppExperimental Instance Health Check End");
 
     // Application user data should be before the target group healthcheck polling.
-    expect(appCommandPosition).toBeLessThan(startMarkerPosition);
+    assert.ok(appCommandPosition < startMarkerPosition);
 
     // The target group healthcheck polling should be the last thing in the user data.
-    expect(endMarkerPosition).toEqual(totalLines - 1);
+    assert.equal(endMarkerPosition, totalLines - 1);
   });
 
   it("should only adjust properties of a horizontally scaling service", () => {
@@ -264,10 +266,14 @@ describe("The GuEc2AppExperimental pattern", () => {
       scalingAdjustment: 1,
     });
 
-    expect(() => {
-      cdkApp.synth();
-    }).toThrow(
-      "Failed to detect the autoscaling group relating to the scaling policy on path test/ScaleOut. Was it created in the scope of a GuAutoScalingGroup?",
+    assert.throws(
+      () => {
+        cdkApp.synth();
+      },
+      {
+        message:
+          "Failed to detect the autoscaling group relating to the scaling policy on path test/ScaleOut. Was it created in the scope of a GuAutoScalingGroup?",
+      },
     );
   });
 
@@ -401,13 +407,13 @@ describe("The GuEc2AppExperimental pattern", () => {
       Type: "Number",
     });
 
-    expect(templateA.findParameters("*")["MinInstancesInServiceForappb"]).toEqual(undefined);
+    assert.equal(templateA.findParameters("*")["MinInstancesInServiceForappb"], undefined);
 
     templateB.hasParameter("MinInstancesInServiceForappb", {
       Type: "Number",
     });
 
-    expect(templateB.findParameters("*")["MinInstancesInServiceForappa"]).toEqual(undefined);
+    assert.equal(templateB.findParameters("*")["MinInstancesInServiceForappa"], undefined);
   });
 
   it("should add the correct target group attributes if slow start is enabled", () => {
@@ -458,24 +464,30 @@ describe("The GuEc2AppExperimental pattern", () => {
     const slowStartMarkerEnd = splitUserData.indexOf("# GuEc2AppExperimental SlowStart Wait Period End");
 
     // Health check polling should end just before the slow start pause kicks in
-    expect(healthCheckMarkerEnd).toEqual(slowStartMarkerStart - 1);
+    assert.equal(healthCheckMarkerEnd, slowStartMarkerStart - 1);
 
     // If slow start is enabled, the logic related to this should be the last thing in the user data script.
-    expect(slowStartMarkerEnd).toEqual(totalLines - 1);
+    assert.equal(slowStartMarkerEnd, totalLines - 1);
   });
 
   it("should throw an error if the slow start value is too low", () => {
     const stack = simpleGuStackForTesting({ env: { region: "eu-west-1" } });
-    expect(() => {
-      new GuEc2AppExperimental(stack, { ...initialProps(stack), slowStartDuration: Duration.seconds(29) });
-    }).toThrow("Slow start duration must be between 30 and 900 seconds");
+    assert.throws(
+      () => {
+        new GuEc2AppExperimental(stack, { ...initialProps(stack), slowStartDuration: Duration.seconds(29) });
+      },
+      { message: "Slow start duration must be between 30 and 900 seconds" },
+    );
   });
 
   it("should throw an error if the slow start value is too high", () => {
     const stack = simpleGuStackForTesting({ env: { region: "eu-west-1" } });
-    expect(() => {
-      new GuEc2AppExperimental(stack, { ...initialProps(stack), slowStartDuration: Duration.seconds(901) });
-    }).toThrow("Slow start duration must be between 30 and 900 seconds");
+    assert.throws(
+      () => {
+        new GuEc2AppExperimental(stack, { ...initialProps(stack), slowStartDuration: Duration.seconds(901) });
+      },
+      { message: "Slow start duration must be between 30 and 900 seconds" },
+    );
   });
 });
 
@@ -529,12 +541,12 @@ describe("The GuHorizontallyScalingDeploymentPropertiesExperimental construct", 
       Type: "Number",
     });
 
-    expect(templateA.findParameters("*")["MinInstancesInServiceForappb"]).toEqual(undefined);
+    assert.equal(templateA.findParameters("*")["MinInstancesInServiceForappb"], undefined);
 
     templateB.hasParameter("MinInstancesInServiceForappb", {
       Type: "Number",
     });
 
-    expect(templateB.findParameters("*")["MinInstancesInServiceForappa"]).toEqual(undefined);
+    assert.equal(templateB.findParameters("*")["MinInstancesInServiceForappa"], undefined);
   });
 });

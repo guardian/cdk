@@ -1,3 +1,4 @@
+import { describe, test } from "node:test";
 import { Template } from "aws-cdk-lib/assertions";
 import { AttributeType } from "aws-cdk-lib/aws-dynamodb";
 import { GuTemplate, simpleGuStackForTesting } from "../../utils/test";

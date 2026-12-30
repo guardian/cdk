@@ -1,3 +1,4 @@
+import { describe, it } from "node:test";
 import { Template } from "aws-cdk-lib/assertions";
 import { MockIntegration, RestApi } from "aws-cdk-lib/aws-apigateway";
 import { simpleGuStackForTesting } from "../../utils/test";
@@ -16,14 +17,14 @@ function setupBasicRestApi(stack: GuStack): RestApi {
 }
 
 describe("The GuApiGateway5xxPercentageAlarm construct", () => {
-  it("should create the correct alarm resource with minimal config", () => {
+  it("should create the correct alarm resource with minimal config", (t) => {
     const stack = simpleGuStackForTesting();
     const props = {
       tolerated5xxPercentage: 1,
       snsTopicName: "test-topic",
     };
     new GuApiGateway5xxPercentageAlarm(stack, { ...app, apiGatewayInstance: setupBasicRestApi(stack), ...props });
-    expect(Template.fromStack(stack).toJSON()).toMatchSnapshot();
+    t.assert.snapshot(Template.fromStack(stack).toJSON());
   });
 
   it("should use a custom description if one is provided", () => {

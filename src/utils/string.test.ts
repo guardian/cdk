@@ -1,3 +1,5 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
 import { toKebabCase, toPascalCase } from "./string";
 
 describe("toPascalCase", () => {
@@ -5,28 +7,28 @@ describe("toPascalCase", () => {
     const input = "hello there";
     const expected = "HelloThere";
     const actual = toPascalCase(input);
-    expect(actual).toEqual(expected);
+    assert.equal(actual, expected);
   });
 
   it("should convert a kebab-string to PascalCase", () => {
     const input = "hello-there";
     const expected = "HelloThere";
     const actual = toPascalCase(input);
-    expect(actual).toEqual(expected);
+    assert.equal(actual, expected);
   });
 
   it("should convert a camelCase string to PascalCase", () => {
     const input = "helloThere";
     const expected = "HelloThere";
     const actual = toPascalCase(input);
-    expect(actual).toEqual(expected);
+    assert.equal(actual, expected);
   });
 
   it("should convert a snake_string to PascalCase", () => {
     const input = "hello_there";
     const expected = "HelloThere";
     const actual = toPascalCase(input);
-    expect(actual).toEqual(expected);
+    assert.equal(actual, expected);
   });
 });
 
@@ -35,27 +37,27 @@ describe("toKebabCase", () => {
     const input = "hello there";
     const expected = "hello-there";
     const actual = toKebabCase(input);
-    expect(actual).toEqual(expected);
+    assert.equal(actual, expected);
   });
 
   it("should convert a PascalCase string to kebab-case", () => {
     const input = "HelloThere";
     const expected = "hello-there";
     const actual = toKebabCase(input);
-    expect(actual).toEqual(expected);
+    assert.equal(actual, expected);
   });
 
   it("should convert a camelCase string to kebab-case", () => {
     const input = "helloThere";
     const expected = "hello-there";
     const actual = toKebabCase(input);
-    expect(actual).toEqual(expected);
+    assert.equal(actual, expected);
   });
 
   it("should convert a snake_string to kebab-case", () => {
     const input = "hello_there";
     const expected = "hello-there";
     const actual = toKebabCase(input);
-    expect(actual).toEqual(expected);
+    assert.equal(actual, expected);
   });
 });
