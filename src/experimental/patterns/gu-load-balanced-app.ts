@@ -1294,7 +1294,12 @@ export class GuLoadBalancedAppExperimental extends Construct {
         }
 
         const { fileSystem, clientSecurityGroup, mountTargets } = sharedMount;
-        ecsService.connections.addSecurityGroup(clientSecurityGroup);
+        // Attach directly on CfnService so ecsService.connections doesn't generate ALB port rules on the NFS-only SG.
+        cfnService.addPropertyOverride("NetworkConfiguration.AwsvpcConfiguration.SecurityGroups", [
+          httpsEgressSecurityGroup.securityGroupId,
+          ...additionalApplicationSecurityGroups.map((sg) => sg.securityGroupId),
+          clientSecurityGroup.securityGroupId,
+        ]);
         ecsService.node.addDependency(...mountTargets);
 
         taskDefinition.addToTaskRolePolicy(
