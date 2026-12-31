@@ -832,7 +832,12 @@ export class GuLoadBalancedAppExperimental extends Construct {
         repositoryName: scope.repositoryName,
       });
 
-      const httpsEgressSecurityGroup = GuHttpsEgressSecurityGroup.forVpc(scope, {
+      const managedInstancesSecurityGroup = new GuHttpsEgressSecurityGroup(scope, "ECSManagedInstancesSecurityGroup", {
+        app: `${app}-ecs`,
+        vpc,
+      });
+
+      const taskSecurityGroup = GuHttpsEgressSecurityGroup.forVpc(scope, {
         app: `${app}-ecs`,
         vpc,
       });
@@ -903,7 +908,7 @@ export class GuLoadBalancedAppExperimental extends Construct {
         `${managedInstancesCapacityProviders.activeProvider.versionName}ManagedInstancesCapacityProvider`,
         {
           subnets: privateSubnets,
-          securityGroups: [httpsEgressSecurityGroup],
+          securityGroups: [managedInstancesSecurityGroup],
           ec2InstanceProfile: instanceProfile,
           infrastructureRole,
           instanceRequirements:
@@ -930,7 +935,7 @@ export class GuLoadBalancedAppExperimental extends Construct {
           `${managedInstancesCapacityProviders.retainedProvider?.versionName}ManagedInstancesCapacityProvider`,
           {
             subnets: privateSubnets,
-            securityGroups: [httpsEgressSecurityGroup],
+            securityGroups: [managedInstancesSecurityGroup],
             ec2InstanceProfile: instanceProfile,
             infrastructureRole,
             instanceRequirements:
@@ -996,7 +1001,7 @@ export class GuLoadBalancedAppExperimental extends Construct {
         // We don't want this so explicitly allow outbound HTTPS only with the httpsEgressSecurityGroup
         // This is what we do for the current GuEc2App pattern:
         // https://github.com/guardian/cdk/blob/3b5688637024642055ed0bf576f668e56e40830d/src/constructs/autoscaling/asg.ts#L143-L145
-        securityGroups: [httpsEgressSecurityGroup, ...additionalApplicationSecurityGroups],
+        securityGroups: [taskSecurityGroup, ...additionalApplicationSecurityGroups],
         capacityProviderStrategies: [
           {
             capacityProvider: activeCapacityProvider.capacityProviderName,
@@ -1165,7 +1170,7 @@ export class GuLoadBalancedAppExperimental extends Construct {
           allowAllOutbound: false,
           ingresses: [
             {
-              range: Peer.securityGroupId(httpsEgressSecurityGroup.securityGroupId),
+              range: Peer.securityGroupId(taskSecurityGroup.securityGroupId),
               port: Port.tcp(2049),
               description: "Allow ECS tasks to mount S3 Files",
             },
@@ -1173,7 +1178,7 @@ export class GuLoadBalancedAppExperimental extends Construct {
           egresses: [],
         });
         new CfnSecurityGroupEgress(scope, "S3FilesTaskEgress", {
-          groupId: httpsEgressSecurityGroup.securityGroupId,
+          groupId: taskSecurityGroup.securityGroupId,
           destinationSecurityGroupId: mountTargetSecurityGroup.securityGroupId,
           ipProtocol: "tcp",
           fromPort: 2049, // Network file system (NFS) port
