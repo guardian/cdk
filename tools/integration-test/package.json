@@ -17,7 +17,7 @@
   },
   "devDependencies": {
     "@guardian/eslint-config": "^11.0.0",
-    "@guardian/tsconfig": "^0.2.0",
+    "@guardian/tsconfig": "^2.0.0",
     "@types/jest": "^29.1.2",
     "@types/node": "20.8.7",
     "aws-cdk": "2.1135.0",
