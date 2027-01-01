@@ -23,7 +23,7 @@ jobs:
 
     steps:
       - uses: actions/checkout@v7.0.1
-      - uses: actions/setup-node@v7.1.0
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version-file: ".tool-versions"
           package-manager-cache: false # never use caching in release builds
@@ -38,7 +38,7 @@ jobs:
         run: npx changeset version --snapshot canary
 
       - name: Release
-        uses: changesets/action@v2.1.2
+        uses: changesets/action@v2.2.0
         id: publish-canary
         with:
           # currently, you have to tag releases in git to get the action output to appear
@@ -83,7 +83,7 @@ jobs:
 
     steps:
       - uses: actions/checkout@v7.0.1
-      - uses: actions/setup-node@v7.1.0
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version-file: ".tool-versions"
           cache: npm
@@ -95,7 +95,7 @@ jobs:
       - name: Build
         run: npm run build
 
-      - uses: actions/create-github-app-token@v3.2.0
+      - uses: actions/create-github-app-token@v3.5.0
         id: app-token
         with:
           app-id: ${{ vars.APP_ID }}
@@ -114,7 +114,7 @@ jobs:
 
       - name: Create Release Pull Request or Publish to npm
         id: changesets
-        uses: changesets/action@v2.1.2
+        uses: changesets/action@v2.2.0
         with:
           publish-script: npx changeset publish
           pr-title: "🦋 Release package updates"
